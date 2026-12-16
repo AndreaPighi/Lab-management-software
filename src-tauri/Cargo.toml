@@ -32,6 +32,12 @@ flate2 = "1"
 tar = { version = "0.4", default-features = false }
 thiserror = "2"
 
+# Sviluppo: poche informazioni di debug, così la cartella target resta piccola
+[profile.dev]
+debug = "line-tables-only"
+[profile.dev.package."*"]
+debug = false
+
 # Durante lo sviluppo le librerie di calcolo girano ottimizzate (il PIN si verifica in un attimo)
 [profile.dev.package.argon2]
 opt-level = 3

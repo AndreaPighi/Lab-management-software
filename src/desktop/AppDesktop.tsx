@@ -27,6 +27,11 @@ export function AppDesktop() {
     void azioniDesktop.carica()
   }, [])
 
+  const nomeLab = avvio?.laboratorio?.nome
+  useEffect(() => {
+    document.title = nomeLab ?? 'Gestionale del laboratorio'
+  }, [nomeLab])
+
   if (erroreCaricamento) return <SchermataProblema messaggio={erroreCaricamento} />
   if (!avvio) return <Caricamento />
   if (avvio.stato === 'errore') return <SchermataProblema messaggio={avvio.errore ?? ''} cartella={avvio.cartellaDati} />
