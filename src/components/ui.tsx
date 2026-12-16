@@ -372,6 +372,28 @@ export function Avatar({ nome, tono = 'teal', taglia = 'md' }: { nome: string; t
   )
 }
 
+const PAROLE_GENERICHE = /^(studio|clinica|centro|dentale|dentistico|dentistica|medico|odontoiatrico|odontoiatrica|associato|dott\.?|dott\.ssa|di|del|della|e)$/i
+const TONI_MONOGRAMMA: Tono[] = ['teal', 'blue', 'violet', 'amber', 'sky', 'pink', 'orange', 'green']
+
+/** Riquadro con le iniziali "parlanti" di uno studio (Clinica Dentale Lumen → L), colore stabile per nome. */
+export function Monogramma({ nome, taglia = 'md' }: { nome: string; taglia?: 'md' | 'lg' }) {
+  const parole = nome.split(/\s+/).filter((p) => p && !PAROLE_GENERICHE.test(p))
+  const lettere = (parole.length ? parole : nome.split(/\s+/)).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
+  const tono = TONI_MONOGRAMMA[[...nome].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % TONI_MONOGRAMMA.length]
+  return (
+    <span
+      aria-hidden="true"
+      className={cx(
+        'inline-flex shrink-0 items-center justify-center rounded-xl font-bold tracking-tight ring-1 ring-inset',
+        pillola[tono],
+        taglia === 'lg' ? 'size-14 text-[1.3rem]' : 'size-11 text-[1.05rem]',
+      )}
+    >
+      {lettere}
+    </span>
+  )
+}
+
 export function Separatore({ className }: { className?: string }) {
   return <hr className={cx('border-0 border-t border-line', className)} />
 }

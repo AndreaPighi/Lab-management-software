@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { Archive, ArrowLeft, Building2, CalendarPlus, ClipboardPlus, Mail, MapPin, MessageCircle, Pencil, Phone, PackageOpen, Info, UserRound, Euro, ClipboardList, Clock } from 'lucide-react'
+import { Archive, ArrowLeft, CalendarPlus, ClipboardPlus, Mail, MapPin, MessageCircle, Pencil, Phone, PackageOpen, Info, Euro, ClipboardList, Clock } from 'lucide-react'
 import { startOfMonth, parseISO } from 'date-fns'
 import { useStato } from '../../api/mock/store'
 import { eAperta, eInRitardo, faseDi, nomeContatto, tipoImpegnoPerId, totaleLavorazione } from '../../api/selettori'
 import { useAvviso } from '../../components/avvisi'
 import { Indicatore } from '../../components/grafici'
-import { Avatar, Pillola, Pulsante, Puntino, Scheda, Suggerimento, Vuoto } from '../../components/ui'
+import { Avatar, Monogramma, Pillola, Pulsante, Puntino, Scheda, Suggerimento, Vuoto } from '../../components/ui'
 import { fmt, maiuscolaIniziale, oggi } from '../../lib/dates'
 import { cx, prezzoArrotondato } from '../../lib/format'
 import { Comunicazioni, DialogoComunicazione } from '../lavorazioni/SchedaLavorazione'
@@ -69,9 +69,7 @@ export function SchedaCliente() {
       </Link>
 
       <div className="mb-5 flex flex-wrap items-start gap-4">
-        <span className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-soft-fg [&_svg]:size-7">
-          {c.tipo === 'studio' ? <Building2 /> : <UserRound />}
-        </span>
+        <Monogramma nome={c.nome} taglia="lg" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-[1.55rem] leading-tight font-semibold tracking-[-0.01em] text-fg">{c.nome}</h1>

@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { Building2, Plus, Search, UserRound } from 'lucide-react'
+import { Plus, Search } from 'lucide-react'
 import { useStato } from '../../api/mock/store'
 import { eAperta, eInRitardo, faseDi } from '../../api/selettori'
-import { Avatar, CampoTesto, IntestazionePagina, Pillola, Pulsante, Segmenti, Vuoto } from '../../components/ui'
+import { Avatar, CampoTesto, Monogramma, IntestazionePagina, Pillola, Pulsante, Segmenti, Vuoto } from '../../components/ui'
 import { dataBreve } from '../../lib/dates'
 import { contiene, cx, plurale } from '../../lib/format'
 import { useAvviso } from '../../components/avvisi'
@@ -64,12 +64,10 @@ export function Clienti() {
             <Link
               key={c.id}
               to={`/clienti/${c.id}`}
-              className={cx('group flex flex-col rounded-xl border border-line bg-surface p-4 shadow-card transition-colors hover:border-line-strong', c.stato === 'inattivo' && 'opacity-70')}
+              className={cx('group flex flex-col rounded-2xl border border-line bg-surface p-4 shadow-card transition-all hover:-translate-y-px hover:border-line-strong hover:shadow-pop', c.stato === 'inattivo' && 'opacity-70')}
             >
               <div className="flex items-start gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-3 text-fg-2 [&_svg]:size-5">
-                  {c.tipo === 'studio' ? <Building2 /> : <UserRound />}
-                </span>
+                <Monogramma nome={c.nome} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold text-fg group-hover:text-accent-soft-fg">{c.nome}</p>
                   <p className="truncate text-[0.86rem] text-fg-3">{c.citta} ({c.provincia}){c.tipo === 'privato' && ' · privato'}</p>
