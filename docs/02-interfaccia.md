@@ -72,11 +72,12 @@ Dal menu del profilo, in basso a sinistra, si **blocca** il programma (anche con
 - **Giorni lavorativi**: le scorciatoie per la data di consegna (+3, +5, +7, +10 giorni) saltano sabato, domenica e festività.
 - **Il giro nasce da sé**: i ritiri da fare e le consegne del giorno compongono automaticamente il giro, che si può riordinare.
 - **Riepilogo per dentista**: base per la fattura mensile, che resta nel programma delle fatture già in uso.
+- **Il colore solo quando conta**: rosso per i ritardi, ambra per le consegne di oggi, verde acqua per le azioni. Stati e tipi si riconoscono dal pallino, su etichette neutre.
+- **Pagina Oggi essenziale**: in partenza mostra solo ciò che serve ogni giorno; grafici e riquadri in più si attivano da “Personalizza”.
 - **Tema chiaro e scuro**, testo ingrandibile, interfaccia tutta in italiano.
 - **Leggero**: tutto il prototipo pesa circa 1,2 MB, caratteri compresi, e funziona senza internet.
 
 ## Cosa serve sapere dal laboratorio
 
 Le decisioni prese sono nel §14 del [documento di analisi](01-analisi-e-progettazione.md).
-Per passare allo sviluppo resta da sapere se il segretario lavorerà dallo stesso PC o da un altro,
-più un giudizio sul prototipo: cosa manca, cosa è di troppo, cosa non è chiaro.
+Ogni impressione sul prototipo (cosa manca, cosa è di troppo, cosa non è chiaro) aiuta a sistemarlo prima dello sviluppo.

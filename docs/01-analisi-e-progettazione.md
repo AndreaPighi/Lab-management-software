@@ -232,7 +232,7 @@ Le funzionalità sono divise in tre gruppi: **Versione 1** (la prima versione da
 | Messaggi precompilati per WhatsApp o email ("il lavoro è pronto") | Indicato come possibile sviluppo futuro. |
 | Listini prezzi per cliente, preventivi | Rimandati insieme alla parte economica. |
 | Codici QR sui documenti | Giudicati interessanti; utili quando ci saranno i documenti stampati. |
-| Uso su più PC o da telefono | Si parte con un PC; il database è già predisposto (vedi §8.1). |
+| Uso su più PC o da telefono | Obiettivo finale: più PC. Si parte con uno solo; il programma è predisposto (vedi §7.2 e §8.1). |
 | Icona nell'area di notifica e avvio con Windows | Da valutare dopo l'uso reale delle notifiche. |
 
 ### 3.3 Escluse
@@ -465,8 +465,20 @@ Electron sarebbe stato altrettanto valido per l'interfaccia, ma pesa dieci volte
 
 | Alternativa | Perché no |
 |---|---|
-| PostgreSQL / MySQL | Richiedono un server sempre attivo: complessità inutile per un solo PC. |
+| PostgreSQL / MySQL | Gratuiti anche loro, ma richiedono un server sempre attivo da installare, aggiornare e proteggere: complessità inutile finché si usa un solo PC. |
 | File JSON o Excel | Nessuna garanzia contro la corruzione dei dati, nessun controllo di coerenza, lenti nelle ricerche. |
+
+**Più PC in futuro** (decisione del 16 dicembre 2026: l'obiettivo finale è usare il gestionale su più PC, ma si parte da uno solo).
+Il programma è costruito per non chiudere questa strada:
+- tutta la lettura e la scrittura dei dati passa da un unico strato della logica applicativa: l'interfaccia non tocca mai il database direttamente;
+- gli identificativi sono UUID (§8.1), quindi i dati si possono spostare o unire senza conflitti;
+- le query usano SQL standard, evitando le particolarità di SQLite dove non servono.
+
+Quando servirà un secondo PC, le strade possibili sono due, entrambe **senza costi**:
+1. il PC principale fa da "centrale" e gli altri PC del laboratorio si collegano a lui nella rete locale;
+2. si passa a **PostgreSQL** installato sul PC principale (gratuito e open source), sostituendo solo lo strato dei dati.
+
+La scelta si farà in quel momento, in base a come verrà usato il secondo PC.
 
 Impostazioni di affidabilità:
 - modalità **WAL** (scritture sicure anche in caso di blocco del PC);
@@ -778,8 +790,9 @@ Risposte del 16 dicembre 2026:
 | 8 | Account di Windows | Oggi senza password. Consigliato proteggerlo (vedi §9.3); il PIN del programma copre l'uso del gestionale. |
 | — | Fatture | Fuori dal progetto: restano nel programma già in uso. Il riepilogo mensile per dentista serve solo come base. |
 
-Ancora aperto:
-- **Dove lavora il segretario?** Se usa lo **stesso PC**, l'architettura resta quella descritta. Se deve lavorare da **un altro PC** contemporaneamente, serve un database condiviso in rete locale: va deciso prima dello sviluppo del modulo 0.
+Altre decisioni:
+- ~~Dove lavora il segretario?~~ Deciso il 16/12/2026: **si parte con un solo PC**; l'uso su più PC è l'obiettivo finale e il programma è predisposto (§7.2).
+- **Database:** SQLite, gratuito e senza server. PostgreSQL (anch'esso gratuito) resta un'opzione per quando si useranno più PC.
 
 ---
 
