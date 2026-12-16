@@ -555,9 +555,9 @@ erDiagram
 
 | Tabella | Contenuto | Campi principali |
 |---|---|---|
-| `clients` | Studi e privati | `kind` (studio/private), `name`, `street`, `zip`, `city`, `province`, `phone`, `whatsapp`, `email`, `always_remember`, `commercial_terms`, `notes`, `status` (active/inactive), `archived_at` |
+| `clients` | Studi e privati | `kind` (studio/private), `name`, `street`, `zip`, `city`, `province`, `phone`, `whatsapp`, `email`, `always_remember`, `commercial_terms`, `notes`, `archived_at` (l'archiviazione sostituisce lo stato attivo/inattivo) |
 | `client_contacts` | Dentisti e altri contatti dello studio | `client_id`, `role` (dentist/secretary/admin/other), `title` (Dott./Dott.ssa), `first_name`, `last_name`, `phone`, `whatsapp`, `email`, `notes`, `active` |
-| `client_tags` | Etichette dei clienti | `client_id`, `tag_id` |
+| `tags`, `client_tags` | Etichette dei clienti | `name` (unico, maiuscole indifferenti); `client_id`, `tag_id` |
 | `patients` | Pazienti | `client_id`, `first_name`, `last_name`, `sex` (M/F/null), `anonymized_at` |
 | `external_labs` | Laboratori esterni | `name`, `phone`, `email`, `address`, `notes`, `active` |
 | `users` | Profili | `display_name`, `role` (admin/collaborator), `color`, `pin_hash` (facoltativo), `active` |
@@ -579,7 +579,7 @@ erDiagram
 |---|---|---|
 | `events` | Impegni in agenda | `event_type_id`, `title`, `starts_at`, `ends_at`, `all_day`, `client_id`, `contact_id`, `job_id`, `location`, `description`, `notes`, `priority_id`, `status` (todo/in_progress/done/cancelled) |
 | `tasks` | Attività e tappe del giro | `activity_type_id`, `title`, `due_on`, `due_time`, `client_id`, `contact_id`, `job_id`, `assigned_to`, `priority_id`, `status`, `remind_at`, `route_order`, `address`, `notes`, `completed_at` |
-| `communications` | Registro comunicazioni | `client_id`, `contact_id`, `job_id`, `channel` (telefono/WhatsApp/email/di persona), `direction`, `occurred_at`, `summary` |
+| `communications` | Registro comunicazioni | `client_id`, `contact_id`, `channel` (telefono/WhatsApp/email/di persona), `occurred_at`, `summary`, `created_by`; `job_id` si aggiunge con il modulo 2. Senza «direzione»: una riga basta |
 
 **Configurazione**
 
@@ -758,6 +758,8 @@ Lo sviluppo procede per **moduli**. Ogni modulo si chiude con: test automatici s
 
 Il backup è già nel modulo 0: nessun dato reale deve essere inserito prima che esista un backup funzionante.
 
+**Avanzamento (16 dicembre 2026):** moduli 0 e 1 pronti. L'installer viene creato da GitHub Actions a ogni modifica del programma (`.github/workflows/installer.yml`).
+
 ---
 
 ## 13. Limiti tecnici e rischi
@@ -769,7 +771,7 @@ Il backup è già nel modulo 0: nessun dato reale deve essere inserito prima che
 | Un solo PC, nessuna copia esterna | Un guasto al disco significa perdere i dati | Copie automatiche sul PC contro errori e aggiornamenti; una copia esterna si può aggiungere in seguito |
 | Più profili sullo stesso PC | Si lavora uno alla volta, dallo stesso computer | Sufficiente per l'uso previsto; l'uso da più PC insieme richiede un database condiviso (evoluzione futura) |
 | Notifiche | Funzionano solo con il programma aperto | Riepilogo all'apertura; l'icona nell'area di notifica è valutabile in seguito |
-| Minuti di compilazione GitHub per le repository private | Il piano gratuito ha un limite mensile | Una compilazione richiede circa 10–15 minuti; ampiamente sufficiente se si compila solo per le nuove versioni |
+| Minuti di compilazione GitHub | Gratuiti senza limiti per le repository pubbliche; limitati per quelle private | La repository è pubblica (contiene solo codice). Se diventasse privata, una compilazione richiede circa 10–15 minuti: basta compilare solo per le nuove versioni |
 | Conformità normativa (GDPR, documentazione dei dispositivi su misura) | Il software non sostituisce gli adempimenti | Indicato chiaramente; il gestionale non è l'archivio ufficiale delle dichiarazioni di conformità |
 
 ---

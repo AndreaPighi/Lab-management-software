@@ -12,7 +12,7 @@ Funziona completamente in locale: nessun abbonamento, nessun servizio cloud obbl
 | Analisi dei requisiti | Domande e risposte sul funzionamento del laboratorio | Completata (primo giro) |
 | Fase 1 – Analisi e progettazione | [`docs/01-analisi-e-progettazione.md`](docs/01-analisi-e-progettazione.md) | In revisione |
 | Fase 2 – Progettazione dell'interfaccia | [`docs/02-interfaccia.md`](docs/02-interfaccia.md) e prototipo [`docs/prototipo/index.html`](docs/prototipo/index.html) | In revisione |
-| Fase 3 – Sviluppo | Moduli sviluppati e verificati uno alla volta (§12 del documento di progettazione) | In corso: modulo 0 (fondamenta) pronto |
+| Fase 3 – Sviluppo | Moduli sviluppati e verificati uno alla volta (§12 del documento di progettazione) | In corso: modulo 0 (fondamenta) e modulo 1 (clienti) pronti |
 | Fase 4 – Test e controllo qualità | | Da iniziare |
 | Fase 5 – Consegna | Installer `.exe`, versione portatile, manuali | Da iniziare |
 
@@ -29,8 +29,12 @@ Il programma vero è un'applicazione [Tauri](https://tauri.app): interfaccia Rea
 - **Dati:** `%LOCALAPPDATA%\GestionaleLab\` (database `gestionale.db`, cartella `backup`, cartella `log`).
   Le prove di sviluppo usano `%LOCALAPPDATA%\GestionaleLab-sviluppo\`, così non toccano mai i dati veri.
 - **Copie di sicurezza:** una al giorno in automatico, verificata subito dopo la creazione; si tengono 14 giorni.
-- **Sezioni già collegate ai dati:** accesso, profili e permessi, dati del laboratorio, copie di sicurezza.
-  Le altre (lavorazioni, agenda, clienti…) compaiono nel menu come "presto" e arrivano con i moduli successivi.
+- **Sezioni già collegate ai dati:** accesso, profili e permessi, dati del laboratorio, copie di sicurezza,
+  clienti (studi e privati, dentisti e contatti, pazienti, comunicazioni, etichette, archiviazione).
+  Le altre (lavorazioni, agenda…) compaiono nel menu come "presto" e arrivano con i moduli successivi.
+- **Installer:** GitHub lo crea da solo a ogni modifica del programma (pagina *Actions* → ultima esecuzione →
+  *Artifacts* → `installer-windows`). Per una versione ufficiale: aggiornare il numero di versione in
+  `src-tauri/tauri.conf.json` e pubblicare l'etichetta corrispondente (es. `v0.2.0`): l'installer viene allegato alla *Release*.
 
 ## Sviluppo
 
@@ -41,8 +45,9 @@ npm install
 npm run dev               # interfaccia (prototipo) su http://localhost:1420
 npm run build:prototipo   # rigenera docs/prototipo/index.html
 npx tauri dev             # programma desktop in sviluppo (cartella dati di prova)
+                          # GESTIONALE_CARTELLA_PROVA=NomeCartella sceglie un'altra cartella dati (solo in sviluppo)
 npx tauri build           # installer: src-tauri/target/release/bundle/nsis/*.exe
-cd src-tauri && cargo test  # test automatici della logica (database, PIN, permessi, copie)
+cd src-tauri && cargo test  # test automatici della logica (database, PIN, permessi, copie, clienti)
 ```
 
 ## Regola importante sui dati
