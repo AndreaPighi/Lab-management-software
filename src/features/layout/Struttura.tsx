@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from 'react-router'
+import { NavLink, Outlet, useLocation } from 'react-router'
 import {
   BarChart3,
   CalendarDays,
@@ -20,16 +20,19 @@ import {
   ClipboardPlus,
   PackageOpen,
   Check,
-  UserRound,
+  Lock,
+  LogOut,
+  UserRoundCog,
 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { azioni, useArchivio } from '../../api/mock/store'
-import { utenti } from '../../api/mock/dati-demo'
 import { attivitaAperte, eAperta, eInRitardo, oggiISO, tappeDelGiorno } from '../../api/selettori'
 import { Avatar, Kbd, Pulsante, PulsanteIcona } from '../../components/ui'
 import { Menu, SeparatoreMenu, TitoloMenu, VoceMenu } from '../../components/dialogo'
 import { useTema, type Tema } from '../../lib/tema'
 import { cx } from '../../lib/format'
+import { usePermesso, useUtente } from '../../lib/sessione'
+import { Marchio } from '../../components/marchio'
 import { useCreazione } from './creazione'
 import { RicercaGlobale } from './RicercaGlobale'
 
@@ -67,21 +70,24 @@ function VoceNavigazione({
       title={ridotto ? children : undefined}
       className={({ isActive }) =>
         cx(
-          'group relative flex h-9 items-center gap-3 rounded-lg px-2.5 text-[0.93rem] font-medium transition-colors [&_svg]:size-[18px]',
-          isActive ? 'bg-surface text-fg shadow-sm ring-1 ring-line' : 'text-fg-2 hover:bg-surface-3 hover:text-fg',
+          'group relative flex h-10 items-center gap-3 rounded-xl px-3 text-[0.93rem] font-medium transition-colors [&_svg]:size-[18px]',
+          isActive
+            ? 'bg-[var(--side-active)] text-[var(--side-fg)] shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]'
+            : 'text-[var(--side-fg-2)] hover:bg-[var(--side-hover)] hover:text-[var(--side-fg)]',
           ridotto && 'justify-center px-0',
         )
       }
     >
       {({ isActive }) => (
         <>
-          <span className={isActive ? 'text-accent' : 'text-fg-3 group-hover:text-fg-2'}>{icona}</span>
+          {isActive && <span className="absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full bg-teal-300" aria-hidden="true" />}
+          <span className={isActive ? 'text-teal-300' : 'text-[var(--side-fg-3)] group-hover:text-[var(--side-fg-2)]'}>{icona}</span>
           {!ridotto && <span className="flex-1 truncate">{children}</span>}
           {!!conteggio && (
             <span
               className={cx(
                 'tabular inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[0.74rem] font-semibold',
-                allarme ? 'bg-red-500 text-white' : 'bg-surface-3 text-fg-2',
+                allarme ? 'bg-red-500 text-white shadow-[0_0_0_2px_var(--side-bg)]' : 'bg-white/12 text-white/85',
                 ridotto && 'absolute -top-1 -right-1 h-4 min-w-4 px-1 text-[0.65rem]',
               )}
             >
@@ -113,9 +119,8 @@ function SceltaTema() {
   )
 }
 
-function SceltaProfilo({ ridotto }: { ridotto: boolean }) {
-  const utenteId = useArchivio((s) => s.utenteId)
-  const utente = utenti.find((u) => u.id === utenteId)!
+function MenuProfilo({ ridotto }: { ridotto: boolean }) {
+  const utente = useUtente()
   return (
     <Menu
       allinea="start"
@@ -123,35 +128,29 @@ function SceltaProfilo({ ridotto }: { ridotto: boolean }) {
         <button
           type="button"
           className={cx(
-            'flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors hover:bg-surface-3',
+            'flex w-full items-center gap-2.5 rounded-xl p-1.5 text-left transition-colors hover:bg-[var(--side-hover)]',
             ridotto && 'justify-center',
           )}
-          aria-label={`Profilo attivo: ${utente.nome}. Cambia profilo`}
+          aria-label={`Profilo attivo: ${utente.nome}. Apri il menu del profilo`}
         >
           <Avatar nome={utente.nome} tono={utente.tono} taglia="sm" />
           {!ridotto && (
             <>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[0.88rem] font-semibold text-fg">{utente.nome}</span>
-                <span className="block truncate text-[0.76rem] text-fg-3">
-                  {utente.ruolo === 'amministratore' ? 'Amministratore' : 'Collaboratore'}
-                </span>
+                <span className="block truncate text-[0.9rem] font-semibold text-white">{utente.nome}</span>
+                <span className="block truncate text-[0.74rem] text-[var(--side-fg-3)]">{utente.qualifica}</span>
               </span>
-              <ChevronDown className="size-4 text-fg-3" />
+              <ChevronDown className="size-4 text-[var(--side-fg-3)]" />
             </>
           )}
         </button>
       }
     >
-      <TitoloMenu>Chi sta usando il gestionale?</TitoloMenu>
-      {utenti.map((u) => (
-        <VoceMenu key={u.id} icona={<UserRound />} onSeleziona={() => azioni.cambiaUtente(u.id)}>
-          <span className="flex items-center justify-between gap-4">
-            {u.nome}
-            {u.id === utenteId && <Check className="size-4 text-accent" />}
-          </span>
-        </VoceMenu>
-      ))}
+      <TitoloMenu>{utente.nome}</TitoloMenu>
+      <VoceMenu icona={<Lock />} scorciatoia="Ctrl L" onSeleziona={() => azioni.blocca()}>Blocca il programma</VoceMenu>
+      <VoceMenu icona={<UserRoundCog />} onSeleziona={() => azioni.esci()}>Cambia profilo</VoceMenu>
+      <SeparatoreMenu />
+      <VoceMenu icona={<LogOut />} onSeleziona={() => azioni.esci()}>Esci</VoceMenu>
     </Menu>
   )
 }
@@ -159,6 +158,8 @@ function SceltaProfilo({ ridotto }: { ridotto: boolean }) {
 export function Struttura() {
   const conteggi = JSON.parse(useConteggi()) as Record<string, number>
   const crea = useCreazione()
+  const luogo = useLocation()
+  const vedeRiepiloghi = usePermesso('riepiloghi')
   const [ricerca, setRicerca] = useState(false)
   const [ridotto, setRidotto] = useState(() => localStorage.getItem('gl-menu') === 'ridotto')
 
@@ -172,6 +173,10 @@ export function Struttura() {
         e.preventDefault()
         setRicerca(true)
       }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') {
+        e.preventDefault()
+        azioni.blocca()
+      }
     }
     window.addEventListener('keydown', tasto)
     return () => window.removeEventListener('keydown', tasto)
@@ -179,32 +184,22 @@ export function Struttura() {
 
   return (
     <div className="flex h-screen flex-col overflow-hidden">
-      <div className="flex h-7 shrink-0 items-center justify-center gap-2 bg-amber-100 px-3 text-[0.8rem] font-medium text-amber-950 dark:bg-amber-400/15 dark:text-amber-100">
-        Prototipo dell'interfaccia · dati di esempio inventati · le modifiche non vengono salvate
+      <div className="flex h-6 shrink-0 items-center justify-center gap-2 bg-amber-200/90 px-3 text-[0.76rem] font-medium text-amber-950 dark:bg-amber-400/20 dark:text-amber-100">
+        Prototipo · dati di esempio inventati · le modifiche non vengono salvate
       </div>
       <div className="flex min-h-0 flex-1">
         {/* Menu laterale */}
         <aside
           className={cx(
-            'flex shrink-0 flex-col border-r border-line bg-bg px-3 pt-3 pb-3 transition-[width] duration-200',
-            ridotto ? 'w-[68px]' : 'w-[236px]',
+            'menu-laterale flex shrink-0 flex-col px-3 pt-4 pb-3 transition-[width] duration-200',
+            ridotto ? 'w-[72px]' : 'w-[244px]',
           )}
         >
-          <div className={cx('mb-4 flex items-center gap-2.5 px-1.5', ridotto && 'justify-center px-0')}>
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-fg" aria-hidden="true">
-              <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M7 3c-2.2 0-4 1.9-4 4.3 0 2.2.8 3.6 1.5 5.4.6 1.6.9 3.4 1.3 5.6.3 1.6.8 2.7 1.8 2.7 1.2 0 1.6-1.5 1.9-3.3.3-1.6.9-3 2.5-3s2.2 1.4 2.5 3c.3 1.8.7 3.3 1.9 3.3 1 0 1.5-1.1 1.8-2.7.4-2.2.7-4 1.3-5.6.7-1.8 1.5-3.2 1.5-5.4C21 4.9 19.2 3 17 3c-1.9 0-3 1.2-5 1.2S8.9 3 7 3Z" />
-              </svg>
-            </div>
-            {!ridotto && (
-              <div className="min-w-0">
-                <p className="truncate text-[0.95rem] leading-tight font-semibold text-fg">Gestionale Lab</p>
-                <p className="truncate text-[0.75rem] text-fg-3">Laboratorio odontotecnico</p>
-              </div>
-            )}
+          <div className={cx('mb-6 px-1.5', ridotto && 'flex justify-center px-0')}>
+            <Marchio compatto={ridotto} chiaro />
           </div>
 
-          <nav className="flex flex-1 flex-col gap-0.5" aria-label="Sezioni">
+          <nav className="flex flex-1 flex-col gap-1" aria-label="Sezioni">
             <VoceNavigazione a="/" icona={<House />} ridotto={ridotto}>Oggi</VoceNavigazione>
             <VoceNavigazione a="/lavorazioni" icona={<ClipboardList />} conteggio={conteggi.ritardo || conteggi.aperte} allarme={conteggi.ritardo > 0} ridotto={ridotto}>
               Lavorazioni
@@ -213,13 +208,13 @@ export function Struttura() {
             <VoceNavigazione a="/giro" icona={<Truck />} conteggio={conteggi.giro} ridotto={ridotto}>Giro</VoceNavigazione>
             <VoceNavigazione a="/attivita" icona={<ListChecks />} conteggio={conteggi.attivita} ridotto={ridotto}>Attività</VoceNavigazione>
             <VoceNavigazione a="/clienti" icona={<Users />} ridotto={ridotto}>Clienti</VoceNavigazione>
-            <VoceNavigazione a="/riepiloghi" icona={<BarChart3 />} ridotto={ridotto}>Riepiloghi</VoceNavigazione>
+            {vedeRiepiloghi && <VoceNavigazione a="/riepiloghi" icona={<BarChart3 />} ridotto={ridotto}>Riepiloghi</VoceNavigazione>}
             <div className="flex-1" />
             <VoceNavigazione a="/impostazioni" icona={<Settings />} ridotto={ridotto}>Impostazioni</VoceNavigazione>
           </nav>
 
-          <div className="mt-2 border-t border-line pt-2">
-            <SceltaProfilo ridotto={ridotto} />
+          <div className="mt-2 border-t border-[var(--side-line)] pt-2">
+            <MenuProfilo ridotto={ridotto} />
           </div>
         </aside>
 
@@ -259,7 +254,9 @@ export function Struttura() {
             <SceltaTema />
           </header>
           <main className="min-h-0 flex-1 overflow-y-auto">
-            <Outlet />
+            <div key={luogo.pathname} className="anim-pagina">
+              <Outlet />
+            </div>
           </main>
         </div>
       </div>

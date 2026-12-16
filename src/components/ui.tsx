@@ -343,7 +343,14 @@ export function Interruttore({ attivo, onCambia, etichetta }: { attivo: boolean;
   )
 }
 
-export function Avatar({ nome, tono = 'teal', taglia = 'md' }: { nome: string; tono?: Tono; taglia?: 'sm' | 'md' }) {
+const TAGLIE_AVATAR = {
+  sm: 'size-7 text-[0.72rem]',
+  md: 'size-9 text-[0.82rem]',
+  lg: 'size-12 text-[1rem]',
+  xl: 'size-20 text-[1.6rem] ring-2',
+}
+
+export function Avatar({ nome, tono = 'teal', taglia = 'md' }: { nome: string; tono?: Tono; taglia?: keyof typeof TAGLIE_AVATAR }) {
   const lettere = nome
     .split(/\s+/)
     .filter((p) => p && !/^dott/i.test(p))
@@ -357,7 +364,7 @@ export function Avatar({ nome, tono = 'teal', taglia = 'md' }: { nome: string; t
       className={cx(
         'inline-flex shrink-0 items-center justify-center rounded-full font-semibold ring-1 ring-inset',
         pillola[tono],
-        taglia === 'sm' ? 'size-7 text-[0.72rem]' : 'size-9 text-[0.82rem]',
+        TAGLIE_AVATAR[taglia],
       )}
     >
       {lettere}

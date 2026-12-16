@@ -12,12 +12,16 @@ import { Clienti } from './features/clienti/Clienti'
 import { SchedaCliente } from './features/clienti/SchedaCliente'
 import { Riepiloghi } from './features/riepiloghi/Riepiloghi'
 import { Impostazioni } from './features/impostazioni/Impostazioni'
+import { Accesso } from './features/accesso/Accesso'
+import { useArchivio } from './api/mock/store'
 
 /**
  * Navigazione con HashRouter: funziona sia nel programma desktop (Tauri)
  * sia aprendo il prototipo come file locale, senza server.
  */
 export function App() {
+  const connesso = useArchivio((s) => s.connesso)
+  if (!connesso) return <Accesso />
   return (
     <HashRouter>
       <FornitoreAvvisi>

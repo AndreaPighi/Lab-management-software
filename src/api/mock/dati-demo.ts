@@ -15,7 +15,9 @@ import type {
   Impegno,
   Lavorazione,
   Paziente,
+  Permessi,
   Priorita,
+  Ruolo,
   StatoLavorazione,
   TipoAttivita,
   TipoImpegno,
@@ -41,10 +43,36 @@ export const priorita: Priorita[] = [
   { id: 'p-urgente', nome: 'Urgente', livello: 3, tono: 'red' },
 ]
 
+/** Profili di esempio. Nel prototipo il PIN di tutti è 1234. */
 export const utenti: Utente[] = [
-  { id: 'u-titolare', nome: 'Titolare', ruolo: 'amministratore', tono: 'teal' },
-  { id: 'u-collab', nome: 'Collaboratore', ruolo: 'collaboratore', tono: 'violet' },
+  { id: 'u-titolare', nome: 'Christian', qualifica: 'Titolare · odontotecnico', ruolo: 'titolare', tono: 'teal', pin: '1234' },
+  { id: 'u-collab', nome: 'Odontotecnico', qualifica: 'Collaboratore in laboratorio', ruolo: 'odontotecnico', tono: 'violet', pin: '1234' },
+  { id: 'u-segreteria', nome: 'Segreteria', qualifica: 'Accettazione, agenda e consegne', ruolo: 'segreteria', tono: 'amber', pin: '1234' },
 ]
+
+export const NOMI_RUOLO: Record<Ruolo, string> = {
+  titolare: 'Titolare',
+  odontotecnico: 'Odontotecnico',
+  segreteria: 'Segreteria',
+}
+
+/** Permessi predefiniti di ogni ruolo. Il titolare può cambiarli in Impostazioni → Profili. */
+export const PERMESSI_RUOLO: Record<Ruolo, Permessi> = {
+  titolare: { prezzi: true, riepiloghi: true, impostazioni: true, eliminazioni: true },
+  odontotecnico: { prezzi: false, riepiloghi: false, impostazioni: false, eliminazioni: false },
+  segreteria: { prezzi: true, riepiloghi: true, impostazioni: false, eliminazioni: false },
+}
+
+/** Dati del laboratorio: compaiono nell'accesso, nel menu e sui cedolini. */
+export const laboratorio = {
+  nome: 'Laboratorio Odontotecnico Christian',
+  nomeBreve: 'Christian',
+  sottotitolo: 'Laboratorio odontotecnico',
+  indirizzo: '',
+  telefono: '',
+  email: '',
+  partitaIva: '',
+}
 
 export const categorie: CategoriaLavorazione[] = [
   { id: 'cat-fissa', nome: 'Protesi fissa', tono: 'blue' },

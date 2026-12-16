@@ -16,6 +16,8 @@ import type {
   Impegno,
   Lavorazione,
   Paziente,
+  Permessi,
+  Ruolo,
 } from '../types'
 import { oggi } from '../../lib/dates'
 
@@ -29,6 +31,11 @@ export interface WidgetDashboard {
 
 export interface Stato {
   utenteId: Id
+  /** Vero dopo l'accesso con PIN; falso con il programma bloccato. */
+  connesso: boolean
+  /** Vero se il programma è stato bloccato da un profilo (all'accesso si propone quel profilo). */
+  bloccato: boolean
+  permessi: Record<Ruolo, Permessi>
   clienti: Cliente[]
   contatti: Contatto[]
   pazienti: Paziente[]
@@ -53,8 +60,32 @@ const WIDGET_PREDEFINITI: WidgetDashboard[] = [
   { id: 'andamento', titolo: 'Consegne delle ultime settimane', visibile: true },
 ]
 
+/**
+ * La sessione sopravvive al ricaricamento della pagina (non ai dati, che ripartono da capo):
+ * così chi prova il prototipo non deve rifare l'accesso a ogni aggiornamento.
+ */
+const CHIAVE_SESSIONE = 'gl-sessione'
+const sessioneSalvata = (() => {
+  try {
+    return sessionStorage.getItem(CHIAVE_SESSIONE)
+  } catch {
+    return null
+  }
+})()
+const salvaSessione = (utenteId: Id | null) => {
+  try {
+    if (utenteId) sessionStorage.setItem(CHIAVE_SESSIONE, utenteId)
+    else sessionStorage.removeItem(CHIAVE_SESSIONE)
+  } catch {
+    /* archiviazione non disponibile: si rifà l'accesso */
+  }
+}
+
 let stato: Stato = {
-  utenteId: 'u-titolare',
+  utenteId: sessioneSalvata && demo.utenti.some((u) => u.id === sessioneSalvata) ? sessioneSalvata : 'u-titolare',
+  connesso: !!sessioneSalvata,
+  bloccato: false,
+  permessi: structuredClone(demo.PERMESSI_RUOLO),
   clienti: demo.clienti,
   contatti: demo.contatti,
   pazienti: demo.pazienti,
@@ -98,8 +129,26 @@ const nuovoId = (prefisso: string) => `${prefisso}-${++progressivo}`
    ------------------------------------------------------------------ */
 
 export const azioni = {
-  cambiaUtente(utenteId: Id) {
-    aggiorna((s) => ({ ...s, utenteId }))
+  /** Accesso riuscito (PIN verificato dalla schermata di accesso). */
+  accedi(utenteId: Id) {
+    salvaSessione(utenteId)
+    aggiorna((s) => ({ ...s, utenteId, connesso: true, bloccato: false }))
+  },
+
+  /** Blocca il programma: serve di nuovo il PIN. Il profilo resta proposto per primo. */
+  blocca() {
+    salvaSessione(null)
+    aggiorna((s) => ({ ...s, connesso: false, bloccato: true }))
+  },
+
+  /** Esce dal profilo: all'accesso si sceglie di nuovo chi sta lavorando. */
+  esci() {
+    salvaSessione(null)
+    aggiorna((s) => ({ ...s, connesso: false, bloccato: false }))
+  },
+
+  impostaPermesso(ruolo: Ruolo, chiave: keyof Permessi, valore: boolean) {
+    aggiorna((s) => ({ ...s, permessi: { ...s.permessi, [ruolo]: { ...s.permessi[ruolo], [chiave]: valore } } }))
   },
 
   cambiaStato(lavorazioneId: Id, aStatoId: Id, nota?: string) {

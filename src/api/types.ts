@@ -48,11 +48,29 @@ export interface Priorita {
   tono: Tono
 }
 
+/** Ruoli dei profili: ognuno ha i suoi permessi (modificabili dal titolare). */
+export type Ruolo = 'titolare' | 'odontotecnico' | 'segreteria'
+
+export interface Permessi {
+  /** Vedere prezzi, totali e valori in euro. */
+  prezzi: boolean
+  /** Aprire Riepiloghi e statistiche. */
+  riepiloghi: boolean
+  /** Modificare le impostazioni del laboratorio (stati, tipologie, profili...). */
+  impostazioni: boolean
+  /** Eliminare definitivamente lavorazioni, clienti e documenti. */
+  eliminazioni: boolean
+}
+
 export interface Utente {
   id: Id
   nome: string
-  ruolo: 'amministratore' | 'collaboratore'
+  /** Descrizione breve mostrata sotto il nome, es. "Titolare · odontotecnico". */
+  qualifica: string
+  ruolo: Ruolo
   tono: Tono
+  /** PIN di accesso (nel programma vero è salvato cifrato). */
+  pin: string
 }
 
 export interface Cliente {

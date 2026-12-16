@@ -48,6 +48,15 @@
   --ring: rgb(15 118 110 / 0.35);
   --shadow-pop: 0 12px 32px -8px rgb(16 24 40 / 0.18), 0 2px 6px rgb(16 24 40 / 0.06);
   --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04);
+  /* Menu laterale nel colore del marchio (petrolio), uguale nei due temi */
+  --side-bg: #0b3b3f;
+  --side-bg-2: #0a2f33;
+  --side-fg: #ffffff;
+  --side-fg-2: rgb(255 255 255 / 0.74);
+  --side-fg-3: rgb(255 255 255 / 0.5);
+  --side-hover: rgb(255 255 255 / 0.07);
+  --side-active: rgb(255 255 255 / 0.13);
+  --side-line: rgb(255 255 255 / 0.1);
   color-scheme: light;
 }
 
@@ -71,6 +80,9 @@
   --ring: rgb(60 196 182 / 0.4);
   --shadow-pop: 0 16px 40px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.4);
   --shadow-card: none;
+  --side-bg: #0d1d20;
+  --side-bg-2: #0a1517;
+  --side-line: rgb(255 255 255 / 0.07);
   color-scheme: dark;
 }
 
@@ -130,6 +142,23 @@ body {
   scrollbar-color: var(--line-strong) transparent;
 }
 
+/* ------------------------------------------------------------------
+   Marchio: sfondo del pannello di accesso e del menu laterale
+   ------------------------------------------------------------------ */
+.marchio-sfondo {
+  background:
+    radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.07) 1px, transparent 0) 0 0 / 22px 22px,
+    radial-gradient(ellipse 80% 60% at 15% 0%, rgb(45 212 191 / 0.35), transparent 60%),
+    radial-gradient(ellipse 70% 60% at 100% 100%, rgb(8 47 51 / 0.9), transparent 70%),
+    linear-gradient(155deg, #0f8f86 0%, #0b5a5f 45%, #08343a 100%);
+}
+.menu-laterale {
+  background:
+    radial-gradient(ellipse 120% 40% at 0% 0%, rgb(45 212 191 / 0.16), transparent 70%),
+    linear-gradient(180deg, var(--side-bg) 0%, var(--side-bg-2) 100%);
+  color: var(--side-fg);
+}
+
 /* Animazioni leggere */
 @keyframes comparsa {
   from { opacity: 0; transform: translateY(4px) scale(0.985); }
@@ -146,8 +175,31 @@ body {
 .anim-comparsa { animation: comparsa 160ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 .anim-dissolvenza { animation: dissolvenza 140ms ease-out; }
 .anim-da-destra { animation: da-destra 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes scuoti {
+  0%, 100% { transform: none; }
+  20%, 60% { transform: translateX(-8px); }
+  40%, 80% { transform: translateX(8px); }
+}
+.anim-scuoti { animation: scuoti 320ms ease-in-out; }
+@keyframes arcata {
+  from { opacity: 0; transform: translateY(16px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+.anim-arcata { animation: arcata 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+/* Cambio di pagina: il contenuto entra con una breve dissolvenza dal basso */
+@keyframes pagina {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.anim-pagina { animation: pagina 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* Barre dei grafici che crescono all'apertura */
+@keyframes cresci-alto {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+.anim-cresci { transform-origin: bottom; animation: cresci-alto 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 @media (prefers-reduced-motion: reduce) {
-  .anim-comparsa, .anim-dissolvenza, .anim-da-destra { animation: none; }
+  .anim-comparsa, .anim-dissolvenza, .anim-da-destra, .anim-scuoti, .anim-arcata, .anim-pagina, .anim-cresci { animation: none; }
 }
 
 /* ------------------------------------------------------------------

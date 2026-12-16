@@ -265,7 +265,7 @@ function SezioneProfili() {
             <Avatar nome={u.nome} tono={u.tono} />
             <div className="flex-1">
               <p className="font-medium text-fg">{u.nome}</p>
-              <p className="text-[0.84rem] text-fg-3">{u.ruolo === 'amministratore' ? 'Amministratore: può fare tutto' : 'Collaboratore: tutto tranne eliminazioni definitive, ripristino dei backup e sicurezza'}</p>
+              <p className="text-[0.84rem] text-fg-3">{u.qualifica}</p>
             </div>
             <Pulsante taglia="sm" icona={<Lock />}>Imposta PIN</Pulsante>
           </div>
