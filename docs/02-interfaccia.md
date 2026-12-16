@@ -33,10 +33,9 @@ All'apertura si sceglie chi sta lavorando e si inserisce il PIN. **Nel prototipo
 | Profilo | Cosa vede |
 |---|---|
 | **Christian** (titolare, odontotecnico) | Tutto |
-| **Odontotecnico** (collaboratore) | Lavorazioni, agenda, giro, attività e clienti, **senza prezzi**; niente riepiloghi né impostazioni |
-| **Segreteria** | Tutto tranne le impostazioni e le eliminazioni definitive |
+| **Segretario** | Tutto tranne le impostazioni e le eliminazioni definitive |
 
-I permessi si cambiano in **Impostazioni → Profili**, e valgono subito: prova a entrare come Odontotecnico e la colonna dei prezzi sparisce.
+I permessi si cambiano in **Impostazioni → Profili**, e valgono subito: prova a togliere al segretario il permesso sui prezzi, poi entra come Segretario: la colonna dei prezzi sparisce.
 Dal menu del profilo, in basso a sinistra, si **blocca** il programma (anche con `Ctrl` + `L`) o si cambia profilo.
 
 ## Le schermate
@@ -79,5 +78,5 @@ Dal menu del profilo, in basso a sinistra, si **blocca** il programma (anche con
 ## Cosa serve sapere dal laboratorio
 
 Le decisioni prese sono nel §14 del [documento di analisi](01-analisi-e-progettazione.md).
-Per passare allo sviluppo resta da sapere se la segreteria lavorerà dallo stesso PC o da un altro,
+Per passare allo sviluppo resta da sapere se il segretario lavorerà dallo stesso PC o da un altro,
 più un giudizio sul prototipo: cosa manca, cosa è di troppo, cosa non è chiaro.

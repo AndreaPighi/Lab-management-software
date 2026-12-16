@@ -58,7 +58,7 @@ seguire le fasi manuali della produzione (modellazione, fresaggio, ceramica…),
 | Aspetto | Situazione attuale |
 |---|---|
 | Persone | Una sola persona: il titolare, che è anche l'odontotecnico. |
-| Utenti del gestionale | Il titolare (anche odontotecnico), più eventualmente un odontotecnico collaboratore e una segreteria. Ognuno con il proprio accesso. |
+| Utenti del gestionale | Due: Christian, titolare e odontotecnico, e il segretario. Ognuno con il proprio accesso. |
 | Computer | Un PC recente con Windows 11. Si parte da un solo computer. |
 | Clienti | Pochi studi dentistici (circa 5–6, da confermare), qualche catena. Ogni studio ha più dentisti. |
 | Clienti privati | Occasionalmente pazienti privati che trovano il laboratorio su Google. |
@@ -647,13 +647,12 @@ Questo però **non lo rende "conforme al GDPR" in sé**: la conformità riguarda
 - Il profilo attivo è sempre visibile nel menu laterale.
 - Ogni operazione registra chi l'ha fatta.
 
-Profili e permessi predefiniti (il titolare li cambia in Impostazioni → Profili):
+Due profili (decisione del 16 dicembre 2026). Permessi predefiniti, che il titolare cambia in Impostazioni → Profili:
 
 | Profilo | Prezzi e importi | Riepiloghi e statistiche | Impostazioni | Eliminazioni definitive |
 |---|---|---|---|---|
-| Titolare (odontotecnico) | Sì | Sì | Sì | Sì |
-| Odontotecnico collaboratore | No | No | Solo aspetto | No |
-| Segreteria | Sì | Sì | Solo aspetto | No |
+| Christian – titolare e odontotecnico | Sì | Sì | Sì | Sì |
+| Segretario | Sì | Sì | Solo aspetto | No |
 
 Tutti i profili possono gestire lavorazioni, agenda, giro, attività e clienti.
 
@@ -769,7 +768,7 @@ Risposte del 16 dicembre 2026:
 
 | # | Tema | Decisione |
 |---|---|---|
-| 1 | Accesso del collaboratore | Niente controllo remoto: ogni persona ha il **proprio profilo con PIN** (titolare, odontotecnico, segreteria). Vedi §9.3. |
+| 1 | Accessi | Niente controllo remoto. **Due profili con PIN**: Christian (titolare e odontotecnico) e il segretario. Vedi §9.3. |
 | 2 | Laboratori esterni | I nomi dei laboratori esterni e dei dentisti verranno forniti più avanti. Lo stato "Presso laboratorio esterno" resta nel prototipo in attesa di conferma. |
 | 3 | Backup | Niente chiavette, dischi esterni o servizi cloud. Solo copie automatiche sul PC (§9.4). |
 | 4 | Stati iniziali | Confermati. |
@@ -780,7 +779,7 @@ Risposte del 16 dicembre 2026:
 | — | Fatture | Fuori dal progetto: restano nel programma già in uso. Il riepilogo mensile per dentista serve solo come base. |
 
 Ancora aperto:
-- **Dove lavora la segreteria?** Se usa lo **stesso PC**, l'architettura resta quella descritta. Se deve lavorare da **un altro PC** contemporaneamente, serve un database condiviso in rete locale: va deciso prima dello sviluppo del modulo 0.
+- **Dove lavora il segretario?** Se usa lo **stesso PC**, l'architettura resta quella descritta. Se deve lavorare da **un altro PC** contemporaneamente, serve un database condiviso in rete locale: va deciso prima dello sviluppo del modulo 0.
 
 ---
 
@@ -792,7 +791,7 @@ Sintesi delle risposte raccolte nell'analisi (i numeri si riferiscono al questio
 
 | # | Risposta | Decisione |
 |---|---|---|
-| 1–2 | Una persona (titolare e odontotecnico); più un accesso per l'aiuto da remoto | Aggiornato il 16/12/2026: profili con PIN per titolare, odontotecnico e segreteria (§9.3) |
+| 1–2 | Una persona (titolare e odontotecnico); più un accesso per l'aiuto da remoto | Aggiornato il 16/12/2026: due profili con PIN, Christian e il segretario (§9.3) |
 | 3 | Si parte con un solo PC | Database locale, predisposto per il futuro |
 | 4 | — | Permessi come al §9.3 |
 | 5 | Sì, serve sapere chi ha fatto cosa | Registro delle modifiche |

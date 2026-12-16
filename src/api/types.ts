@@ -49,7 +49,7 @@ export interface Priorita {
 }
 
 /** Ruoli dei profili: ognuno ha i suoi permessi (modificabili dal titolare). */
-export type Ruolo = 'titolare' | 'odontotecnico' | 'segreteria'
+export type Ruolo = 'titolare' | 'segreteria'
 
 export interface Permessi {
   /** Vedere prezzi, totali e valori in euro. */

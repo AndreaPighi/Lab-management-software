@@ -289,7 +289,7 @@ function SezioneProfili() {
   const avviso = useAvviso()
   const permessi = useArchivio((s) => s.permessi)
   const [blocco, setBlocco] = useState('15')
-  const ruoli: Ruolo[] = ['titolare', 'odontotecnico', 'segreteria']
+  const ruoli: Ruolo[] = ['titolare', 'segreteria']
   return (
     <>
       <Titolo
@@ -314,7 +314,7 @@ function SezioneProfili() {
           </div>
         </Scheda>
 
-        <Scheda titolo="Cosa può fare ogni ruolo" sottotitolo="Le modifiche valgono subito: prova a entrare come Segreteria o Odontotecnico" corpo="p-0">
+        <Scheda titolo="Cosa può fare ogni ruolo" sottotitolo="Le modifiche valgono subito: prova a entrare come Segretario" corpo="p-0">
           <div className="overflow-x-auto">
             <table className="w-full text-[0.9rem]">
               <thead>

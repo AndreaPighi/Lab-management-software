@@ -45,24 +45,21 @@ export const priorita: Priorita[] = [
 
 /**
  * Profili di esempio. Nel prototipo il PIN di tutti è 1234.
- * I nomi dei collaboratori sono generici: il titolare li sostituirà con quelli veri.
+ * Due accessi: Christian (titolare e odontotecnico) e il segretario, il cui nome si inserirà in seguito.
  */
 export const utenti: Utente[] = [
   { id: 'u-titolare', nome: 'Christian', qualifica: 'Titolare · odontotecnico', ruolo: 'titolare', tono: 'teal', persona: true, pin: '1234' },
-  { id: 'u-collab', nome: 'Odontotecnico', qualifica: 'Collaboratore in laboratorio', ruolo: 'odontotecnico', tono: 'violet', persona: false, pin: '1234' },
-  { id: 'u-segreteria', nome: 'Segreteria', qualifica: 'Accettazione, agenda e consegne', ruolo: 'segreteria', tono: 'amber', persona: false, pin: '1234' },
+  { id: 'u-segreteria', nome: 'Segretario', qualifica: 'Segreteria · accettazione, agenda e consegne', ruolo: 'segreteria', tono: 'amber', persona: false, pin: '1234' },
 ]
 
 export const NOMI_RUOLO: Record<Ruolo, string> = {
   titolare: 'Titolare',
-  odontotecnico: 'Odontotecnico',
   segreteria: 'Segreteria',
 }
 
 /** Permessi predefiniti di ogni ruolo. Il titolare può cambiarli in Impostazioni → Profili. */
 export const PERMESSI_RUOLO: Record<Ruolo, Permessi> = {
   titolare: { prezzi: true, riepiloghi: true, impostazioni: true, eliminazioni: true },
-  odontotecnico: { prezzi: false, riepiloghi: false, impostazioni: false, eliminazioni: false },
   segreteria: { prezzi: true, riepiloghi: true, impostazioni: false, eliminazioni: false },
 }
 
@@ -418,7 +415,7 @@ function daBozza(b: Bozza): Lavorazione {
       quando: istante(g, 10 + i, 20),
       daStatoId: i === 0 ? 's-ricevuta' : arr[i - 1][1],
       aStatoId: statoId,
-      utenteId: i % 3 === 2 ? 'u-collab' : 'u-titolare',
+      utenteId: i % 3 === 2 ? 'u-segreteria' : 'u-titolare',
       nota,
     })),
   ]
@@ -496,7 +493,7 @@ export const attivita: Attivita[] = [
 
 export const comunicazioni: Comunicazione[] = [
   { id: 'm-1', clienteId: 'c-aurora', contattoId: 'k-marchetti', canale: 'whatsapp', quando: istante(0, 8, 5), testo: 'C\'è un lavoro da ritirare, passare in mattinata.', utenteId: 'u-titolare' },
-  { id: 'm-2', clienteId: 'c-lumen', contattoId: 'k-colombo', lavorazioneId: 'j-148', canale: 'whatsapp', quando: istante(-1, 18, 20), testo: 'Inviata la foto del colore per la 0148: ok per procedere dopo la prova.', utenteId: 'u-collab' },
+  { id: 'm-2', clienteId: 'c-lumen', contattoId: 'k-colombo', lavorazioneId: 'j-148', canale: 'whatsapp', quando: istante(-1, 18, 20), testo: 'Inviata la foto del colore per la 0148: ok per procedere dopo la prova.', utenteId: 'u-segreteria' },
   { id: 'm-3', clienteId: 'c-aurora', contattoId: 'k-ferri', lavorazioneId: 'j-151', canale: 'telefono', quando: istante(-2, 10, 15), testo: 'Chiede se è possibile anticipare la consegna del ponte su impianti.', utenteId: 'u-titolare' },
   { id: 'm-4', clienteId: 'c-riva', contattoId: 'k-neri', lavorazioneId: 'j-149', canale: 'telefono', quando: istante(-3, 9, 40), testo: 'Il paziente deve riconfermare il colore: lavoro sospeso.', utenteId: 'u-titolare' },
   { id: 'm-5', clienteId: 'c-galilei', contattoId: 'k-villa', lavorazioneId: 'j-158', canale: 'telefono', quando: istante(-1, 8, 50), testo: 'Urgente: il paziente è senza protesi, serve entro domani alle 17.', utenteId: 'u-titolare' },
