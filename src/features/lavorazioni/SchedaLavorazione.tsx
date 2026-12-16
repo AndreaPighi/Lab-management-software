@@ -367,7 +367,7 @@ function Consegna({ l, onSposta }: { l: Lavorazione; onSposta: () => void }) {
   const chiusa = ['consegnata', 'annullata'].includes(faseDi(l))
   const sc = descriviScadenza(l.consegnaIl, l.consegnaOra)
   return (
-    <section className={cx('rounded-xl border p-4 shadow-card', !chiusa && sc.tono === 'ritardo' ? 'border-red-200 bg-red-50/60 dark:border-red-400/30 dark:bg-red-400/[0.06]' : 'border-line bg-surface')}>
+    <section className="rounded-xl border border-line bg-surface p-4 shadow-card">
       <div className="mb-1 flex items-center justify-between">
         <h2 className="text-[0.95rem] font-semibold text-fg">{chiusa && l.consegnataIl ? 'Consegnata' : 'Consegna'}</h2>
         {!chiusa && <Pulsante taglia="sm" variante="fantasma" icona={<CalendarClock />} onClick={onSposta}>Sposta</Pulsante>}

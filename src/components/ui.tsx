@@ -73,12 +73,15 @@ export const PulsanteIcona = forwardRef<HTMLButtonElement, PropsPulsante & { eti
 
 /* ------------------------------------------------------------------ Etichette */
 
+/**
+ * Etichetta: sempre neutra (grigia). Il colore resta solo nel pallino, così stati e tipi
+ * si riconoscono senza riempire lo schermo di colori. Il colore pieno è riservato agli avvisi.
+ */
 export function Pillola({ tono, children, className, puntino = true }: { tono: Tono; children: ReactNode; className?: string; puntino?: boolean }) {
   return (
     <span
       className={cx(
-        'inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[0.8rem] font-medium whitespace-nowrap ring-1 ring-inset',
-        pillola[tono],
+        'inline-flex h-6 items-center gap-1.5 rounded-full bg-surface-2 px-2.5 text-[0.8rem] font-medium whitespace-nowrap text-fg-2 ring-1 ring-line ring-inset',
         className,
       )}
     >
@@ -373,19 +376,16 @@ export function Avatar({ nome, tono = 'teal', taglia = 'md' }: { nome: string; t
 }
 
 const PAROLE_GENERICHE = /^(studio|clinica|centro|dentale|dentistico|dentistica|medico|odontoiatrico|odontoiatrica|associato|dott\.?|dott\.ssa|di|del|della|e)$/i
-const TONI_MONOGRAMMA: Tono[] = ['teal', 'blue', 'violet', 'amber', 'sky', 'pink', 'orange', 'green']
 
-/** Riquadro con le iniziali "parlanti" di uno studio (Clinica Dentale Lumen → L), colore stabile per nome. */
+/** Riquadro con le iniziali "parlanti" di uno studio (Clinica Dentale Lumen → L). */
 export function Monogramma({ nome, taglia = 'md' }: { nome: string; taglia?: 'md' | 'lg' }) {
   const parole = nome.split(/\s+/).filter((p) => p && !PAROLE_GENERICHE.test(p))
   const lettere = (parole.length ? parole : nome.split(/\s+/)).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
-  const tono = TONI_MONOGRAMMA[[...nome].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % TONI_MONOGRAMMA.length]
   return (
     <span
       aria-hidden="true"
       className={cx(
-        'inline-flex shrink-0 items-center justify-center rounded-xl font-bold tracking-tight ring-1 ring-inset',
-        pillola[tono],
+        'inline-flex shrink-0 items-center justify-center rounded-xl bg-surface-3 font-bold tracking-tight text-fg-2',
         taglia === 'lg' ? 'size-14 text-[1.3rem]' : 'size-11 text-[1.05rem]',
       )}
     >

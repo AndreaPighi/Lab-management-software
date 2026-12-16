@@ -259,7 +259,7 @@ function TabellaLavorazioni({ s, righe, ordine, onOrdina }: { s: Stato; righe: L
                   <p className="tabular text-[0.78rem] whitespace-nowrap text-fg-3">ricevuta {dataCompatta(l.ricevutaIl)}</p>
                 </td>
                 <td className="px-3 py-2.5">
-                  <span className="flex items-center gap-1.5 font-medium text-fg">
+                  <span className="flex items-center gap-1.5 font-medium whitespace-nowrap text-fg">
                     {nomePaziente(s, l.pazienteId)}
                     <IconaPriorita prioritaId={l.prioritaId} />
                   </span>

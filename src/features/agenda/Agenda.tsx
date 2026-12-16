@@ -265,7 +265,7 @@ function ContenutoEvento({ arg }: { arg: EventContentArg }) {
         title={arg.event.title}
         className={cx(
           'flex h-full w-full items-start gap-1 overflow-hidden rounded-md px-1.5 py-0.5 text-[0.78rem] font-medium',
-          tappa ? 'bg-orange-50 text-orange-900 ring-1 ring-orange-200 ring-inset dark:bg-orange-500/15 dark:text-orange-100 dark:ring-orange-400/30' : 'bg-surface-3 text-fg-2',
+          tappa ? 'bg-surface-3 text-fg ring-1 ring-line-strong ring-inset' : 'bg-surface-3 text-fg-2',
           lista && 'bg-transparent p-0 ring-0',
         )}
       >
@@ -280,8 +280,8 @@ function ContenutoEvento({ arg }: { arg: EventContentArg }) {
     return <span className="text-fg">{arg.event.title}{p.luogo && <span className="text-fg-3"> · {p.luogo}</span>}</span>
   }
   return (
-    <div className={cx('h-full w-full overflow-hidden rounded-md px-1.5 py-1 text-[0.8rem] leading-tight', pieno[tono], p.fatto && 'opacity-55')} title={arg.event.title}>
-      {orario && arg.view.type !== 'dayGridMonth' && <p className="tabular text-[0.72rem] font-medium opacity-80">{orario}</p>}
+    <div className={cx('h-full w-full overflow-hidden rounded-md bg-accent-soft px-1.5 py-1 text-[0.8rem] leading-tight text-accent-soft-fg', p.fatto && 'opacity-55')} title={arg.event.title}>
+      {orario && arg.view.type !== 'dayGridMonth' && <p className="tabular flex items-center gap-1.5 text-[0.72rem] font-medium opacity-80"><Puntino tono={tono} className="size-1.5" />{orario}</p>}
       <p className="truncate font-semibold">
         {arg.view.type === 'dayGridMonth' && orario && <span className="tabular mr-1 font-medium opacity-80">{orario}</span>}
         {arg.event.title}

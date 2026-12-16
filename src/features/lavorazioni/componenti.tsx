@@ -13,7 +13,7 @@ import {
   riassuntoLavorazione,
   statoPerId,
 } from '../../api/selettori'
-import { Pillola } from '../../components/ui'
+import { Pillola, Puntino } from '../../components/ui'
 import { descriviScadenza } from '../../lib/dates'
 import { cx } from '../../lib/format'
 
@@ -44,10 +44,11 @@ export function IconaPriorita({ prioritaId, conTesto = false }: { prioritaId: st
   )
 }
 
+/** Solo il ritardo ha un riquadro colorato; "oggi" è testo ambra; il resto è testo semplice. */
 const stiliScadenza = {
   ritardo: 'bg-red-50 text-red-700 ring-red-200 dark:bg-red-400/12 dark:text-red-300 dark:ring-red-400/25',
-  oggi: 'bg-amber-50 text-amber-800 ring-amber-200 dark:bg-amber-400/12 dark:text-amber-300 dark:ring-amber-400/25',
-  vicina: 'bg-surface-2 text-fg ring-line-strong',
+  oggi: 'bg-transparent text-amber-700 ring-transparent px-0 font-semibold dark:text-amber-400',
+  vicina: 'bg-transparent text-fg ring-transparent px-0 font-semibold',
   normale: 'bg-transparent text-fg-2 ring-transparent px-0',
   chiusa: 'bg-transparent text-fg-3 ring-transparent px-0',
 }
@@ -63,7 +64,7 @@ export function ChipScadenza({ l, compatto }: { l: Lavorazione; compatto?: boole
         compatto && 'h-5 text-[0.78rem]',
       )}
     >
-      {s.tono === 'ritardo' ? <AlertTriangle className="size-3.5" aria-hidden="true" /> : s.tono !== 'normale' && s.tono !== 'chiusa' ? <Clock className="size-3.5" aria-hidden="true" /> : null}
+      {s.tono === 'ritardo' ? <AlertTriangle className="size-3.5" aria-hidden="true" /> : s.tono === 'oggi' ? <Clock className="size-3.5" aria-hidden="true" /> : null}
       {s.testo}
     </span>
   )
@@ -91,9 +92,12 @@ export function RigaLavorazione({ s, l, mostraCliente = true }: { s: Stato; l: L
           {mostraCliente && ` · ${dentista ? nomeContatto(dentista, true) : cliente?.nome}`}
         </p>
       </div>
-      <div className="flex shrink-0 flex-col items-end gap-1">
+      <div className="flex shrink-0 flex-col items-end gap-0.5">
         <ChipScadenza l={l} compatto />
-        <PillolaStato statoId={l.statoId} />
+        <span className="inline-flex items-center gap-1.5 text-[0.78rem] text-fg-3">
+          <Puntino tono={statoPerId(l.statoId).tono} className="size-1.5" />
+          {statoPerId(l.statoId).nome}
+        </span>
       </div>
     </Link>
   )

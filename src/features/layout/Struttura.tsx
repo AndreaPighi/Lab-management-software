@@ -254,7 +254,7 @@ export function Struttura() {
             <SceltaTema />
           </header>
           <main className="min-h-0 flex-1 overflow-y-auto">
-            <div key={luogo.pathname} className="anim-pagina">
+            <div key={luogo.pathname} className="anim-pagina h-full">
               <Outlet />
             </div>
           </main>

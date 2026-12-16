@@ -49,15 +49,16 @@ export interface Stato {
   ultimoNumero: number
 }
 
+/** Riquadri della pagina Oggi: visibili in partenza solo quelli di uso quotidiano. Gli altri si attivano da "Personalizza". */
 const WIDGET_PREDEFINITI: WidgetDashboard[] = [
-  { id: 'indicatori', titolo: 'Indicatori del mese', visibile: true },
   { id: 'giro', titolo: 'Giro di oggi', visibile: true },
   { id: 'scadenze', titolo: 'In ritardo e in scadenza', visibile: true },
   { id: 'agenda', titolo: 'Appuntamenti di oggi', visibile: true },
   { id: 'attivita', titolo: 'Attività', visibile: true },
-  { id: 'stati', titolo: 'Lavorazioni aperte per stato', visibile: true },
   { id: 'attenzione', titolo: 'Da sistemare', visibile: true },
-  { id: 'andamento', titolo: 'Consegne delle ultime settimane', visibile: true },
+  { id: 'carico', titolo: 'Consegne dei prossimi giorni', visibile: false },
+  { id: 'stati', titolo: 'Lavorazioni aperte per stato', visibile: false },
+  { id: 'andamento', titolo: 'Ricevute e consegnate', visibile: false },
 ]
 
 /**
