@@ -43,11 +43,14 @@ export const priorita: Priorita[] = [
   { id: 'p-urgente', nome: 'Urgente', livello: 3, tono: 'red' },
 ]
 
-/** Profili di esempio. Nel prototipo il PIN di tutti è 1234. */
+/**
+ * Profili di esempio. Nel prototipo il PIN di tutti è 1234.
+ * I nomi dei collaboratori sono generici: il titolare li sostituirà con quelli veri.
+ */
 export const utenti: Utente[] = [
-  { id: 'u-titolare', nome: 'Christian', qualifica: 'Titolare · odontotecnico', ruolo: 'titolare', tono: 'teal', pin: '1234' },
-  { id: 'u-collab', nome: 'Odontotecnico', qualifica: 'Collaboratore in laboratorio', ruolo: 'odontotecnico', tono: 'violet', pin: '1234' },
-  { id: 'u-segreteria', nome: 'Segreteria', qualifica: 'Accettazione, agenda e consegne', ruolo: 'segreteria', tono: 'amber', pin: '1234' },
+  { id: 'u-titolare', nome: 'Christian', qualifica: 'Titolare · odontotecnico', ruolo: 'titolare', tono: 'teal', persona: true, pin: '1234' },
+  { id: 'u-collab', nome: 'Odontotecnico', qualifica: 'Collaboratore in laboratorio', ruolo: 'odontotecnico', tono: 'violet', persona: false, pin: '1234' },
+  { id: 'u-segreteria', nome: 'Segreteria', qualifica: 'Accettazione, agenda e consegne', ruolo: 'segreteria', tono: 'amber', persona: false, pin: '1234' },
 ]
 
 export const NOMI_RUOLO: Record<Ruolo, string> = {

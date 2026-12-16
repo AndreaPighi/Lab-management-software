@@ -69,6 +69,8 @@ export interface Utente {
   qualifica: string
   ruolo: Ruolo
   tono: Tono
+  /** Vero se il nome è quello di una persona (si usa nei saluti), falso se è un ruolo generico. */
+  persona: boolean
   /** PIN di accesso (nel programma vero è salvato cifrato). */
   pin: string
 }

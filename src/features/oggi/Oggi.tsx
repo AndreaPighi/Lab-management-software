@@ -98,7 +98,7 @@ export function Oggi() {
     <div className="mx-auto max-w-[1440px] px-6 py-6">
       <Intestazione
         d={d}
-        nome={utente.nome}
+        nome={utente.persona ? utente.nome : undefined}
         frase={frase.length ? `Oggi: ${frase.join(' · ')}.` : 'Nessuna consegna o ritiro in programma oggi.'}
         onPersonalizza={() => setPersonalizza(true)}
       />
@@ -145,7 +145,7 @@ type Dati = ReturnType<typeof calcola>
 
 /* ------------------------------------------------------------------ Intestazione */
 
-function Intestazione({ d, nome, frase, onPersonalizza }: { d: Dati; nome: string; frase: string; onPersonalizza: () => void }) {
+function Intestazione({ d, nome, frase, onPersonalizza }: { d: Dati; nome?: string; frase: string; onPersonalizza: () => void }) {
   const crea = useCreazione()
   const naviga = useNavigate()
   const fatte = d.tappe.filter((t) => t.completata).length
@@ -174,7 +174,8 @@ function Intestazione({ d, nome, frase, onPersonalizza }: { d: Dati; nome: strin
         <div className="min-w-0">
           <p className="text-[0.9rem] font-medium text-fg-3">{maiuscolaIniziale(dataEstesa(oggi()))}</p>
           <h1 className="mt-1 text-[2rem] leading-[1.1] font-bold tracking-[-0.02em] text-fg">
-            {saluto()}, <span className="text-accent">{nome}</span>
+            {saluto()}
+            {nome && <>, <span className="text-accent">{nome}</span></>}
           </h1>
           <p className="mt-1.5 text-[1.02rem] text-fg-2">{frase}</p>
           <div className="mt-4 flex flex-wrap gap-2">
@@ -258,14 +259,14 @@ function Indicatori({ d, onVai, prezzi }: { d: Dati; onVai: (a: string) => void;
   const mese = fmt(oggi(), 'MMMM')
   return (
     <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
-      <Indicatore icona={<ClipboardList />} etichetta="Lavorazioni aperte" valore={d.aperte.length} nota="Da iniziare, in corso, in prova, pronte" onClick={() => onVai('/lavorazioni')} />
-      <Indicatore icona={<Truck />} etichetta="Da consegnare in settimana" valore={d.daConsegnareSettimana.length} nota={`Fino a domenica ${fmt(endOfWeek(oggi(), { weekStartsOn: 1 }), 'd MMMM')}`} />
+      <Indicatore icona={<ClipboardList />} etichetta="Aperte" valore={d.aperte.length} nota="In corso, in prova o pronte" onClick={() => onVai('/lavorazioni')} />
+      <Indicatore icona={<Truck />} etichetta="Da consegnare" valore={d.daConsegnareSettimana.length} nota={`Entro domenica ${fmt(endOfWeek(oggi(), { weekStartsOn: 1 }), 'd MMMM')}`} />
       <Indicatore icona={<AlertTriangle />} etichetta="In ritardo" valore={d.ritardo.length} nota={d.ritardo.length ? 'Da gestire subito' : 'Nessun ritardo'} allarme={d.ritardo.length > 0} onClick={() => onVai('/lavorazioni?vista=ritardo')} />
-      <Indicatore icona={<PackageCheck />} etichetta={`Consegnate a ${mese}`} valore={d.consegnateMese.length} nota={`Puntualità ${percentuale(d.puntualita)}`} />
+      <Indicatore icona={<PackageCheck />} etichetta="Consegnate" valore={d.consegnateMese.length} nota={`A ${mese} · puntualità ${percentuale(d.puntualita)}`} />
       {prezzi ? (
-        <Indicatore icona={<Euro />} etichetta={`Valore di ${mese}`} valore={prezzoArrotondato(d.valoreMese)} nota="Lavorazioni consegnate nel mese" onClick={() => onVai('/riepiloghi')} />
+        <Indicatore icona={<Euro />} etichetta="Valore del mese" valore={prezzoArrotondato(d.valoreMese)} nota={`Consegnato a ${mese}`} onClick={() => onVai('/riepiloghi')} />
       ) : (
-        <Indicatore icona={<Hourglass />} etichetta="In prova o presso esterni" valore={d.aperte.filter((l) => ['in_prova', 'esterna'].includes(faseDi(l))).length} nota="In attesa di rientro" />
+        <Indicatore icona={<Hourglass />} etichetta="Fuori laboratorio" valore={d.aperte.filter((l) => ['in_prova', 'esterna'].includes(faseDi(l))).length} nota="In attesa di rientro" />
       )}
     </div>
   )

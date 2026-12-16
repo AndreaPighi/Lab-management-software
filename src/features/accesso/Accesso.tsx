@@ -155,7 +155,7 @@ function InserisciPin({ utente, onIndietro }: { utente: Utente; onIndietro: () =
         <ArrowLeft className="size-4" /> Cambia profilo
       </button>
       <Avatar nome={utente.nome} tono={utente.tono} taglia="xl" />
-      <h1 className="mt-4 text-[1.6rem] leading-tight font-bold tracking-[-0.02em] text-fg">Ciao {utente.nome}</h1>
+      <h1 className="mt-4 text-[1.6rem] leading-tight font-bold tracking-[-0.02em] text-fg">{utente.persona ? `Ciao ${utente.nome}` : utente.nome}</h1>
       <p className="mt-1 text-fg-2">{utente.qualifica}</p>
 
       <div className={cx('mt-7 flex gap-4', errore && 'anim-scuoti')} role="status" aria-label={`${pin.length} cifre inserite su ${LUNGHEZZA_PIN}`}>
