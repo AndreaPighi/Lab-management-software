@@ -753,12 +753,14 @@ Lo sviluppo procede per **moduli**. Ogni modulo si chiude con: test automatici s
 | 2 | **Lavorazioni** | Scheda completa, voci con schema dell'arcata, stati e storico, materiale ricevuto, allegati, laboratorio esterno, rifacimenti, sospensioni, elenco e lavagna | Ciclo completo di una lavorazione; collegamento con il cliente |
 | 3 | **Agenda, giro, attività** | Calendario con trascinamento, scadenze, giro dei ritiri e delle consegne, attività, promemoria e notifiche | Creazione e spostamento degli impegni; giro del giorno |
 | 4 | **Dashboard, ricerca, riepiloghi** | Dashboard personalizzabile, ricerca globale, riepilogo mensile, statistiche, esportazioni | Correttezza dei totali; ricerca e filtri |
-| 5 | **Completamento** | Ripristino guidato, campi personalizzati, impostazioni complete, anonimizzazione, modalità dimostrativa, versione portatile | Backup e ripristino su un PC reale |
+| 5 | **Completamento** | Ripristino guidato, campi personalizzati, impostazioni complete, anonimizzazione, modalità dimostrativa, versione portatile, pulsante «Controlla aggiornamenti» (scarica e installa la nuova versione da GitHub solo quando viene premuto) | Backup e ripristino su un PC reale |
 | 6 | **Collaudo e consegna** | Controllo qualità completo (elenco della Fase 4), manuale utente, istruzioni di installazione, versione 1.0 | Prova d'uso reale per alcuni giorni |
 
 Il backup è già nel modulo 0: nessun dato reale deve essere inserito prima che esista un backup funzionante.
 
 **Avanzamento (16 dicembre 2026):** moduli 0 e 1 pronti. L'installer viene creato da GitHub Actions a ogni modifica del programma (`.github/workflows/installer.yml`).
+
+**Aggiornamenti del programma:** fino al modulo 5 si aggiorna a mano, scaricando il nuovo installer da GitHub e installandolo sopra la versione precedente. I dati restano nella loro cartella; all'apertura il programma fa una copia di sicurezza e aggiorna il database da solo.
 
 ---
 
