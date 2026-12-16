@@ -1,13 +1,13 @@
 # Fase 1 – Analisi e progettazione
 
-**Progetto:** Gestionale per laboratorio odontotecnico (nome provvisorio: *Gestionale Lab*)
-**Versione del documento:** 1.0 – bozza da approvare
+**Progetto:** Gestionale del **Laboratorio Odontotecnico Christian**
+**Versione del documento:** 1.1 – aggiornata con le risposte del 16 dicembre 2026
 **Data:** 16 dicembre 2026
 
 Questo documento raccoglie quanto emerso dall'analisi dei requisiti e descrive come verrà costruito il gestionale.
 Le parti 1–5 descrivono **cosa farà** il programma e sono pensate per essere lette da tutti.
 Le parti 6–11 descrivono **come è costruito** e servono soprattutto a chi sviluppa e mantiene il software.
-La parte 14 elenca le **decisioni che richiedono una conferma**.
+La parte 14 raccoglie le **decisioni prese** e quelle ancora aperte.
 
 ---
 
@@ -26,7 +26,7 @@ La parte 14 elenca le **decisioni che richiedono una conferma**.
 11. [Installazione, aggiornamenti e versione portatile](#11-installazione-aggiornamenti-e-versione-portatile)
 12. [Piano di sviluppo](#12-piano-di-sviluppo)
 13. [Limiti tecnici e rischi](#13-limiti-tecnici-e-rischi)
-14. [Decisioni da confermare](#14-decisioni-da-confermare)
+14. [Decisioni](#14-decisioni)
 15. [Appendice – Registro delle risposte](#15-appendice--registro-delle-risposte)
 
 ---
@@ -58,7 +58,7 @@ seguire le fasi manuali della produzione (modellazione, fresaggio, ceramica…),
 | Aspetto | Situazione attuale |
 |---|---|
 | Persone | Una sola persona: il titolare, che è anche l'odontotecnico. |
-| Utenti del gestionale | Il titolare + un collaboratore che aiuta da remoto con agenda e organizzazione. |
+| Utenti del gestionale | Il titolare (anche odontotecnico), più eventualmente un odontotecnico collaboratore e una segreteria. Ognuno con il proprio accesso. |
 | Computer | Un PC recente con Windows 11. Si parte da un solo computer. |
 | Clienti | Pochi studi dentistici (circa 5–6, da confermare), qualche catena. Ogni studio ha più dentisti. |
 | Clienti privati | Occasionalmente pazienti privati che trovano il laboratorio su Google. |
@@ -228,7 +228,7 @@ Le funzionalità sono divise in tre gruppi: **Versione 1** (la prima versione da
 
 | Funzione | Motivo del rinvio |
 |---|---|
-| Documenti di consegna: cedolino, DDT, dichiarazione di conformità | Richiesti, ma non prioritari ("intanto gestione operativa"). Il cedolino può essere anticipato: vedi §14. |
+| Documenti di consegna: cedolino, DDT, dichiarazione di conformità | Richiesti, ma non prioritari ("intanto gestione operativa"). Il cedolino è anticipato alla versione 1: vedi §14. |
 | Messaggi precompilati per WhatsApp o email ("il lavoro è pronto") | Indicato come possibile sviluppo futuro. |
 | Listini prezzi per cliente, preventivi | Rimandati insieme alla parte economica. |
 | Codici QR sui documenti | Giudicati interessanti; utili quando ci saranno i documenti stampati. |
@@ -640,21 +640,26 @@ Questo però **non lo rende "conforme al GDPR" in sé**: la conformità riguarda
 
 ### 9.3 Accesso al programma
 
-- È stato richiesto di **non** avere una password all'avvio. Il programma si apre direttamente con l'ultimo profilo usato.
-- Il profilo attivo è sempre visibile nel menu laterale e si cambia con un clic.
-- Si potrà attivare in qualsiasi momento un **PIN per profilo** dalle Impostazioni.
+*Decisione del 16 dicembre 2026, che sostituisce la risposta 74 ("nessuna password").*
 
-Profili previsti:
+- All'avvio si sceglie il **profilo** e si inserisce il suo **PIN** (4 cifre).
+- Il programma si **blocca** da solo dopo un periodo senza uso (15 minuti, modificabile) e in qualsiasi momento con `Ctrl + L`; per rientrare serve il PIN.
+- Il profilo attivo è sempre visibile nel menu laterale.
+- Ogni operazione registra chi l'ha fatta.
 
-| Profilo | Permessi |
-|---|---|
-| Titolare (amministratore) | Tutto. |
-| Collaboratore | Tutto, tranne eliminazioni definitive, ripristino dei backup e impostazioni di sicurezza. |
+Profili e permessi predefiniti (il titolare li cambia in Impostazioni → Profili):
 
-**Cifratura del database: non prevista, e per una ragione precisa.** Senza una password digitata all'avvio, la chiave di cifratura dovrebbe essere salvata sullo stesso PC, accanto al database: la protezione sarebbe solo apparente.
-La protezione reale dei dati sul PC si ottiene a livello di Windows:
-- l'account di Windows deve essere protetto da password o PIN (*da verificare*, vedi §14);
-- la crittografia del dispositivo (BitLocker) va attivata, se disponibile, da Impostazioni → Privacy e sicurezza → Crittografia del dispositivo.
+| Profilo | Prezzi e importi | Riepiloghi e statistiche | Impostazioni | Eliminazioni definitive |
+|---|---|---|---|---|
+| Titolare (odontotecnico) | Sì | Sì | Sì | Sì |
+| Odontotecnico collaboratore | No | No | Solo aspetto | No |
+| Segreteria | Sì | Sì | Solo aspetto | No |
+
+Tutti i profili possono gestire lavorazioni, agenda, giro, attività e clienti.
+
+**Cifratura del database: non prevista nella prima versione.** Un PIN di 4 cifre è troppo corto per fare da chiave di cifratura sicura, e salvare la chiave sullo stesso PC darebbe una protezione solo apparente.
+Il PIN dei profili impedisce di usare il programma a chi non lo conosce, ma non protegge i file del database a chi accende il PC e li copia.
+Per questo resta **consigliato** proteggere l'account di Windows con una password o un PIN (oggi non c'è, vedi §14) e attivare, se disponibile, la crittografia del dispositivo (Impostazioni → Privacy e sicurezza → Crittografia del dispositivo).
 
 ### 9.4 Backup
 
@@ -662,26 +667,25 @@ La protezione reale dei dati sul PC si ottiene a livello di Windows:
 |---|---|---|
 | Automatico giornaliero | All'avvio, se l'ultimo backup ha più di 24 ore | `GestionaleLab\backup\` |
 | Di sicurezza | Prima di ogni aggiornamento del database e di ogni ripristino | `GestionaleLab\backup\` |
-| Manuale | Con il pulsante "Crea backup ora" | Dove si sceglie |
-| Copia esterna | Automatica quando la destinazione esterna (chiavetta o disco USB) è collegata | Destinazione scelta nelle Impostazioni |
+| Manuale | Con il pulsante "Crea una copia ora" | `GestionaleLab\backup\` |
 
 - **Contenuto:** un unico file `.labbackup` con il database, gli allegati e una scheda descrittiva (versione, data, codici di controllo).
 - **Verifica:** ogni backup viene **verificato** subito dopo la creazione, con un controllo di integrità del database e dei codici di controllo.
-- **Conservazione:** gli ultimi 14 backup giornalieri, 8 settimanali e 12 mensili. I più vecchi vengono eliminati in automatico.
-- **Promemoria:** se l'ultima copia esterna ha più di 7 giorni (valore modificabile), la dashboard lo segnala.
+- **Conservazione:** le copie degli ultimi 14 giorni. Le più vecchie vengono eliminate in automatico.
 - **Ripristino guidato:**
   1. si sceglie il file;
   2. il programma verifica che sia integro e compatibile;
   3. crea un backup di sicurezza dei dati attuali;
   4. ripristina e si riavvia.
-- **Cifratura dei backup:** facoltativa, con password (AES-256). È consigliata se si sceglie come copia esterna una cartella sincronizzata nel cloud. Attenzione: senza la password il backup non si può recuperare.
 
 **Perché i backup non vanno nella repository GitHub** (domanda 75):
 1. I dati sanitari dei pazienti verrebbero inviati ai server di un'azienda esterna, contro il requisito "nessun invio di dati all'esterno".
 2. Git conserva **per sempre** ogni versione caricata: cancellare davvero un dato diventa praticamente impossibile.
 3. La repository è condivisa con chi sviluppa il software (compreso l'assistente AI): i dati dei pazienti sarebbero visibili a persone che non devono vederli.
 
-La soluzione consigliata è il backup automatico sul PC più una **copia su chiavetta o disco USB**, da tenere preferibilmente fuori dal laboratorio. È semplice, gratuita e protegge dal guasto del PC.
+**Decisione del 16 dicembre 2026:** niente chiavette, dischi esterni, servizi cloud o account esterni.
+Restano solo le copie automatiche nella cartella del programma, sullo stesso PC: non richiedono nulla e permettono di tornare indietro se un errore o un aggiornamento danneggia i dati.
+**Limite da conoscere:** se il disco del PC si guasta, i dati e le copie si perdono insieme. Una copia fuori dal PC si potrà aggiungere in qualsiasi momento, senza cambiare il programma.
 
 ---
 
@@ -751,24 +755,32 @@ Il backup è già nel modulo 0: nessun dato reale deve essere inserito prima che
 |---|---|---|
 | Sviluppo in un ambiente cloud Linux | Il programma Windows completo non può essere avviato nell'ambiente di sviluppo | La logica e l'interfaccia vengono testate in automatico; l'installer viene creato su Windows con GitHub Actions; ogni modulo viene provato sul PC del laboratorio |
 | Nessuna firma digitale | Avviso SmartScreen alla prima installazione | Istruzioni con immagini |
-| Un solo PC | Un guasto al disco senza copie esterne significa perdita dei dati | Backup automatici, copia su USB, promemoria in dashboard |
-| Accesso remoto tramite controllo del PC | Il collaboratore usa il PC del titolare: non si può lavorare in due nello stesso momento | Sufficiente per l'uso previsto; un vero accesso remoto è un'evoluzione futura |
+| Un solo PC, nessuna copia esterna | Un guasto al disco significa perdere i dati | Copie automatiche sul PC contro errori e aggiornamenti; una copia esterna si può aggiungere in seguito |
+| Più profili sullo stesso PC | Si lavora uno alla volta, dallo stesso computer | Sufficiente per l'uso previsto; l'uso da più PC insieme richiede un database condiviso (evoluzione futura) |
 | Notifiche | Funzionano solo con il programma aperto | Riepilogo all'apertura; l'icona nell'area di notifica è valutabile in seguito |
 | Minuti di compilazione GitHub per le repository private | Il piano gratuito ha un limite mensile | Una compilazione richiede circa 10–15 minuti; ampiamente sufficiente se si compila solo per le nuove versioni |
 | Conformità normativa (GDPR, documentazione dei dispositivi su misura) | Il software non sostituisce gli adempimenti | Indicato chiaramente; il gestionale non è l'archivio ufficiale delle dichiarazioni di conformità |
 
 ---
 
-## 14. Decisioni da confermare
+## 14. Decisioni
 
-1. **Accesso remoto del collaboratore** – Proposta: controllo remoto del PC (Assistenza rapida di Windows, RustDesk o AnyDesk) con il profilo "Collaboratore" nel gestionale.
-2. **Lavori affidati a laboratori esterni** – Proposta: stato "Presso laboratorio esterno" con laboratorio, data di invio e rientro previsto (vedi §4.2).
-3. **Backup** – Proposta: backup automatici sul PC + copia su chiavetta o disco USB (**non** su GitHub, vedi §9.4). Avete una chiavetta o un disco esterno da dedicare?
-4. **Stati iniziali** – L'elenco snello del §4.2 va bene come punto di partenza?
-5. **Cedolino** – Oggi ogni lavoro viene consegnato con il cedolino del prezzo. Vuoi la **stampa del cedolino già nella versione 1**? È poco lavoro, dato che il prezzo è già nella lavorazione.
-6. **Nome e logo** – Nome del laboratorio e logo, da mostrare nel programma e nei riepiloghi. C'è anche un nome preferito per il programma?
-7. **Tipologie, materiali e colori iniziali** – Gli elenchi predefiniti (§15, punto D) vanno fatti verificare al titolare. Si possono comunque cambiare in ogni momento dalle Impostazioni.
-8. **Account di Windows** – Verificare che l'accesso al PC sia protetto da una password o da un PIN.
+Risposte del 16 dicembre 2026:
+
+| # | Tema | Decisione |
+|---|---|---|
+| 1 | Accesso del collaboratore | Niente controllo remoto: ogni persona ha il **proprio profilo con PIN** (titolare, odontotecnico, segreteria). Vedi §9.3. |
+| 2 | Laboratori esterni | I nomi dei laboratori esterni e dei dentisti verranno forniti più avanti. Lo stato "Presso laboratorio esterno" resta nel prototipo in attesa di conferma. |
+| 3 | Backup | Niente chiavette, dischi esterni o servizi cloud. Solo copie automatiche sul PC (§9.4). |
+| 4 | Stati iniziali | Confermati. |
+| 5 | Cedolino | Stampa del cedolino di consegna **già nella versione 1**: formato A5, con logo, prezzi facoltativi, singolo o per tutte le consegne del giro. |
+| 6 | Nome e logo | **Laboratorio Odontotecnico Christian**. Logo: un dente con la "C" incisa nella corona, nei colori verde acqua e petrolio. |
+| 7 | Tipologie, materiali, colori | Confermati gli elenchi iniziali (§15). |
+| 8 | Account di Windows | Oggi senza password. Consigliato proteggerlo (vedi §9.3); il PIN del programma copre l'uso del gestionale. |
+| — | Fatture | Fuori dal progetto: restano nel programma già in uso. Il riepilogo mensile per dentista serve solo come base. |
+
+Ancora aperto:
+- **Dove lavora la segreteria?** Se usa lo **stesso PC**, l'architettura resta quella descritta. Se deve lavorare da **un altro PC** contemporaneamente, serve un database condiviso in rete locale: va deciso prima dello sviluppo del modulo 0.
 
 ---
 
@@ -780,7 +792,7 @@ Sintesi delle risposte raccolte nell'analisi (i numeri si riferiscono al questio
 
 | # | Risposta | Decisione |
 |---|---|---|
-| 1–2 | Una persona (titolare e odontotecnico); più un accesso per l'aiuto da remoto | Due profili: amministratore e collaboratore |
+| 1–2 | Una persona (titolare e odontotecnico); più un accesso per l'aiuto da remoto | Aggiornato il 16/12/2026: profili con PIN per titolare, odontotecnico e segreteria (§9.3) |
 | 3 | Si parte con un solo PC | Database locale, predisposto per il futuro |
 | 4 | — | Permessi come al §9.3 |
 | 5 | Sì, serve sapere chi ha fatto cosa | Registro delle modifiche |
@@ -826,7 +838,7 @@ Sintesi delle risposte raccolte nell'analisi (i numeri si riferiscono al questio
 | 44–45 | Rifacimenti e sospensioni: sì | §4.2–4.3 |
 | 46–47 | La data di consegna la decide il dentista (scritta sulla comanda); nessun tempo standard | Data inserita a mano; ora facoltativa |
 | 48 | Consegne e ritiri in auto o moto; utile il giro con orari | Modulo Giro (§4.4) |
-| 49, 65, 67 | DDT, dichiarazione di conformità, cedolino: oggi sì; nel gestionale più avanti | Versioni successive (cedolino: §14) |
+| 49, 65, 67 | DDT, dichiarazione di conformità, cedolino: oggi sì; nel gestionale più avanti | Versioni successive; il cedolino è nella versione 1 (§14) |
 | 50–53 | Gli slittamenti sono rari; nessuna maggiorazione; priorità "vedi tu" | Priorità: Normale, Alta, Urgente; ritardi evidenziati in automatico |
 | 54 | Appuntamenti con dentisti e con pazienti privati | Tipi di impegno e clienti privati |
 | 55 | Lunedì–venerdì, circa 8:00–19:30 | Orari predefiniti, modificabili |
@@ -839,9 +851,9 @@ Sintesi delle risposte raccolte nell'analisi (i numeri si riferiscono al questio
 | 70–71 | "Vedi tu" | Dashboard e statistiche del §3.1 |
 | 72 | Nessun dato da importare; l'elenco dei dentisti verrà fornito | Inserimento manuale (pochi clienti) |
 | 73 | Storico di circa un anno, "vedi tu" | Tutto conservato; anonimizzazione facoltativa |
-| 74 | Nessuna password | Apertura diretta; PIN facoltativo |
+| 74 | Nessuna password | Sostituita il 16/12/2026: accesso con profilo e PIN (§9.3) |
 | 75 | Backup su GitHub? | Sconsigliato: vedi §9.4 |
-| 76 | Non noto | Cifratura facoltativa dei backup |
+| 76 | Non noto | Nessuna copia esterna (decisione del 16/12/2026) |
 | 81, 88 | "Vedi tu" | Priorità come al §12; aggiornamenti manuali |
 | 83–85 | Nessun gestionale provato; una sola sede; "il prima possibile" | Sviluppo per moduli, con una prima versione utilizzabile al più presto |
 | 86–87 | Repository creata; nessuna firma digitale | Compilazione con GitHub Actions; avviso SmartScreen spiegato |

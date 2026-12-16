@@ -1,4 +1,4 @@
-# Gestionale Laboratorio Odontotecnico
+# Gestionale – Laboratorio Odontotecnico Christian
 
 Applicazione desktop per Windows per gestire, in un unico posto, il lavoro quotidiano di un laboratorio odontotecnico:
 clienti (studi dentistici e dentisti), lavorazioni, consegne e ritiri, agenda, attività e promemoria.
@@ -19,7 +19,7 @@ Funziona completamente in locale: nessun abbonamento, nessun servizio cloud obbl
 ## Provare il prototipo
 
 Apri `docs/prototipo/index.html` con un doppio clic: si apre nel browser e funziona senza internet.
-I dati sono inventati e le modifiche non vengono salvate. Dettagli in [`docs/02-interfaccia.md`](docs/02-interfaccia.md).
+I dati sono inventati e le modifiche non vengono salvate. Il PIN di prova di tutti i profili è `1234`. Dettagli in [`docs/02-interfaccia.md`](docs/02-interfaccia.md).
 
 ## Sviluppo
 
