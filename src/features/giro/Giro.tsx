@@ -14,6 +14,7 @@ import { cx, plurale } from '../../lib/format'
 import { IconaTappa } from '../oggi/Oggi'
 import { useCreazione } from '../layout/creazione'
 import { useCompletaTappa } from './completaTappa'
+import { AnteprimaCedolini } from '../lavorazioni/Cedolino'
 
 /** Giro del giorno: ritiri, consegne e altre tappe, in ordine modificabile (§4.4). */
 export function Giro() {
@@ -22,7 +23,12 @@ export function Giro() {
   const giorni = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(oggi(), i)), [])
   const [giorno, setGiorno] = useState(aISO(oggi()))
   const { completa, dialogo } = useCompletaTappa()
+  const [cedolini, setCedolini] = useState(false)
   const tappe = tappeDelGiorno(s, giorno)
+  const daConsegnare = tappe
+    .filter((t) => t.tipo === 'consegna' && !t.completata)
+    .map((t) => lavorazioneDi(s, t.lavorazioneId))
+    .filter((l) => !!l)
   const sensori = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }))
 
   const fine = (e: DragEndEvent) => {
@@ -45,7 +51,9 @@ export function Giro() {
         sottotitolo="Ritiri e consegne da fare in auto o in moto"
         azioni={
           <>
-            <Pulsante icona={<Printer />} title="Stampa l'elenco delle tappe">Stampa</Pulsante>
+            <Pulsante icona={<Printer />} disabled={!daConsegnare.length} onClick={() => setCedolini(true)} title="Stampa i cedolini delle consegne del giorno">
+              Cedolini{daConsegnare.length ? ` (${daConsegnare.length})` : ''}
+            </Pulsante>
             <Pulsante variante="primario" icona={<PackageOpen />} onClick={() => crea.ritiro()}>Ritiro da fare</Pulsante>
           </>
         }
@@ -123,6 +131,7 @@ export function Giro() {
         </div>
       </div>
       {dialogo}
+      <AnteprimaCedolini aperto={cedolini} s={s} lavorazioni={daConsegnare} onChiudi={() => setCedolini(false)} />
     </div>
   )
 }

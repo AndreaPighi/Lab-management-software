@@ -5,8 +5,8 @@ import {
   ArrowUp,
   CalendarDays,
   ClipboardList,
+  ClipboardPlus,
   Euro,
-  HardDrive,
   ListChecks,
   PackageCheck,
   PackageOpen,
@@ -18,6 +18,8 @@ import {
   Timer,
 } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
+import { Arcata } from '../../components/marchio'
+import { usePermesso, useUtente } from '../../lib/sessione'
 import { Link, useNavigate } from 'react-router'
 import { addDays, differenceInCalendarDays, endOfWeek, isWithinInterval, parseISO, startOfMonth, startOfWeek, subWeeks } from 'date-fns'
 import { azioni, useStato, type Stato, type WidgetDashboard } from '../../api/mock/store'
@@ -45,7 +47,7 @@ import { Dialogo } from '../../components/dialogo'
 import { Interruttore, PulsanteIcona, Pulsante, Puntino, Scheda, Spunta, Vuoto } from '../../components/ui'
 import { pieno } from '../../components/toni'
 import { useAvviso } from '../../components/avvisi'
-import { dataBreve, dataEstesa, fmt, giorniLavorativiA, maiuscolaIniziale, oggi, ora, saluto } from '../../lib/dates'
+import { aISO, dataBreve, dataEstesa, eLavorativo, fmt, giorniLavorativiA, maiuscolaIniziale, oggi, ora, saluto } from '../../lib/dates'
 import { cx, percentuale, plurale, prezzoArrotondato } from '../../lib/format'
 import { RigaLavorazione } from '../lavorazioni/componenti'
 import { useCompletaTappa } from '../giro/completaTappa'
@@ -70,9 +72,11 @@ export function Oggi() {
   const { completa, dialogo } = useCompletaTappa()
 
   const d = useMemo(() => calcola(s), [s])
+  const utente = useUtente()
+  const prezzi = usePermesso('prezzi')
 
   const riquadri: Record<string, ReactNode> = {
-    indicatori: <Indicatori d={d} onVai={naviga} />,
+    indicatori: <Indicatori d={d} onVai={naviga} prezzi={prezzi} />,
     giro: <RiquadroGiro tappe={d.tappe} s={s} onCompleta={completa} />,
     scadenze: <RiquadroScadenze s={s} d={d} />,
     agenda: <RiquadroAgenda s={s} />,
@@ -92,18 +96,12 @@ export function Oggi() {
 
   return (
     <div className="mx-auto max-w-[1440px] px-6 py-6">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-[0.9rem] font-medium text-fg-3">{maiuscolaIniziale(dataEstesa(oggi()))}</p>
-          <h1 className="mt-0.5 text-[1.65rem] leading-tight font-semibold tracking-[-0.01em] text-fg">{saluto()}</h1>
-          <p className="mt-1 text-fg-2">
-            {frase.length ? <>Oggi: {frase.join(' · ')}.</> : 'Nessuna consegna o ritiro in programma oggi.'}
-          </p>
-        </div>
-        <Pulsante icona={<SlidersHorizontal />} onClick={() => setPersonalizza(true)}>
-          Personalizza
-        </Pulsante>
-      </div>
+      <Intestazione
+        d={d}
+        nome={utente.nome}
+        frase={frase.length ? `Oggi: ${frase.join(' · ')}.` : 'Nessuna consegna o ritiro in programma oggi.'}
+        onPersonalizza={() => setPersonalizza(true)}
+      />
 
       <div className="grid grid-cols-12 gap-4">
         {s.widget
@@ -145,9 +143,118 @@ function calcola(s: Stato) {
 
 type Dati = ReturnType<typeof calcola>
 
+/* ------------------------------------------------------------------ Intestazione */
+
+function Intestazione({ d, nome, frase, onPersonalizza }: { d: Dati; nome: string; frase: string; onPersonalizza: () => void }) {
+  const crea = useCreazione()
+  const naviga = useNavigate()
+  const fatte = d.tappe.filter((t) => t.completata).length
+
+  // Consegne dei prossimi 6 giorni lavorativi (oggi compreso), più quelle già in ritardo.
+  const giorni: Date[] = []
+  for (let g = oggi(); giorni.length < 6; g = addDays(g, 1)) if (eLavorativo(g)) giorni.push(g)
+  const colonne = [
+    { etichetta: 'Ritardo', valore: d.ritardo.length, tono: 'ritardo' as const, titolo: 'Lavorazioni in ritardo' },
+    ...giorni.map((g, i) => {
+      const iso = aISO(g)
+      return {
+        etichetta: iso === oggiISO() ? 'Oggi' : maiuscolaIniziale(fmt(g, i < 5 ? 'EEE d' : 'EEE d')),
+        valore: d.aperte.filter((l) => l.consegnaIl === iso && !eInRitardo(l)).length,
+        tono: iso === oggiISO() ? ('oggi' as const) : ('normale' as const),
+        titolo: maiuscolaIniziale(dataEstesa(g)),
+      }
+    }),
+  ]
+  const max = Math.max(1, ...colonne.map((c) => c.valore))
+
+  return (
+    <section className="intestazione-oggi relative mb-4 overflow-hidden rounded-2xl border border-line shadow-card">
+      <Arcata className="pointer-events-none absolute -top-10 right-[-60px] w-[380px] text-accent opacity-[0.07] dark:opacity-[0.09]" />
+      <div className="relative grid gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_auto_auto] lg:items-center">
+        <div className="min-w-0">
+          <p className="text-[0.9rem] font-medium text-fg-3">{maiuscolaIniziale(dataEstesa(oggi()))}</p>
+          <h1 className="mt-1 text-[2rem] leading-[1.1] font-bold tracking-[-0.02em] text-fg">
+            {saluto()}, <span className="text-accent">{nome}</span>
+          </h1>
+          <p className="mt-1.5 text-[1.02rem] text-fg-2">{frase}</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Pulsante variante="primario" icona={<ClipboardPlus />} onClick={() => crea.lavorazione()}>Nuova lavorazione</Pulsante>
+            <Pulsante icona={<PackageOpen />} onClick={() => crea.ritiro()}>Ritiro da fare</Pulsante>
+            <Pulsante variante="fantasma" icona={<SlidersHorizontal />} onClick={onPersonalizza}>Personalizza</Pulsante>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => naviga('/giro')}
+          className="flex items-center gap-4 rounded-2xl bg-surface/80 p-4 text-left ring-1 ring-line backdrop-blur transition-colors hover:ring-line-strong lg:flex-col lg:items-center lg:px-6 lg:text-center"
+        >
+          <AnelloAvanzamento fatte={fatte} totale={d.tappe.length} />
+          <span>
+            <span className="block text-[0.92rem] font-semibold text-fg">Giro di oggi</span>
+            <span className="block text-[0.8rem] text-fg-3">{d.tappe.length ? `${d.tappe.length - fatte} tappe da fare` : 'Nessuna tappa'}</span>
+          </span>
+        </button>
+
+        <div className="rounded-2xl bg-surface/80 p-4 ring-1 ring-line backdrop-blur">
+          <p className="mb-3 flex items-center gap-2 text-[0.92rem] font-semibold text-fg">
+            <Truck className="size-4 text-fg-3" aria-hidden="true" /> Consegne in arrivo
+          </p>
+          <div className="flex h-[92px] items-end gap-2.5" role="list">
+            {colonne.map((c, i) => (
+              <div key={c.etichetta} role="listitem" title={`${c.titolo}: ${c.valore}`} className="flex w-9 flex-col items-center gap-1">
+                <span className={cx('tabular text-[0.8rem] font-semibold', c.tono === 'ritardo' && c.valore ? 'text-red-600 dark:text-red-400' : 'text-fg')}>{c.valore}</span>
+                <span className="flex h-14 w-full items-end overflow-hidden rounded-md bg-surface-3">
+                  <span
+                    className={cx(
+                      'anim-cresci block w-full rounded-md',
+                      c.tono === 'ritardo' ? 'bg-red-500' : c.tono === 'oggi' ? 'bg-amber-500' : 'bg-accent',
+                    )}
+                    style={{ height: `${(c.valore / max) * 100}%`, minHeight: c.valore ? 4 : 0, animationDelay: `${i * 45}ms` }}
+                  />
+                </span>
+                <span className={cx('text-[0.72rem] whitespace-nowrap', c.tono === 'oggi' ? 'font-semibold text-fg' : 'text-fg-3')}>{c.etichetta}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function AnelloAvanzamento({ fatte, totale }: { fatte: number; totale: number }) {
+  const r = 30
+  const c = 2 * Math.PI * r
+  const quota = totale ? fatte / totale : 0
+  return (
+    <span className="relative inline-flex size-[76px] shrink-0 items-center justify-center">
+      <svg viewBox="0 0 76 76" className="absolute inset-0 -rotate-90" aria-hidden="true">
+        <circle cx="38" cy="38" r={r} fill="none" stroke="var(--surface-3)" strokeWidth="7" />
+        <circle
+          cx="38"
+          cy="38"
+          r={r}
+          fill="none"
+          stroke="var(--accent)"
+          strokeWidth="7"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - quota)}
+          style={{ transition: 'stroke-dashoffset 600ms cubic-bezier(0.2,0.8,0.2,1)' }}
+        />
+      </svg>
+      <span className="tabular text-[1.1rem] leading-none font-bold text-fg">
+        {fatte}
+        <span className="text-[0.8rem] font-semibold text-fg-3">/{totale}</span>
+      </span>
+    </span>
+  )
+}
+
 /* ------------------------------------------------------------------ Indicatori */
 
-function Indicatori({ d, onVai }: { d: Dati; onVai: (a: string) => void }) {
+function Indicatori({ d, onVai, prezzi }: { d: Dati; onVai: (a: string) => void; prezzi: boolean }) {
   const mese = fmt(oggi(), 'MMMM')
   return (
     <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
@@ -155,7 +262,11 @@ function Indicatori({ d, onVai }: { d: Dati; onVai: (a: string) => void }) {
       <Indicatore icona={<Truck />} etichetta="Da consegnare in settimana" valore={d.daConsegnareSettimana.length} nota={`Fino a domenica ${fmt(endOfWeek(oggi(), { weekStartsOn: 1 }), 'd MMMM')}`} />
       <Indicatore icona={<AlertTriangle />} etichetta="In ritardo" valore={d.ritardo.length} nota={d.ritardo.length ? 'Da gestire subito' : 'Nessun ritardo'} allarme={d.ritardo.length > 0} onClick={() => onVai('/lavorazioni?vista=ritardo')} />
       <Indicatore icona={<PackageCheck />} etichetta={`Consegnate a ${mese}`} valore={d.consegnateMese.length} nota={`Puntualità ${percentuale(d.puntualita)}`} />
-      <Indicatore icona={<Euro />} etichetta={`Valore di ${mese}`} valore={prezzoArrotondato(d.valoreMese)} nota="Lavorazioni consegnate nel mese" onClick={() => onVai('/riepiloghi')} />
+      {prezzi ? (
+        <Indicatore icona={<Euro />} etichetta={`Valore di ${mese}`} valore={prezzoArrotondato(d.valoreMese)} nota="Lavorazioni consegnate nel mese" onClick={() => onVai('/riepiloghi')} />
+      ) : (
+        <Indicatore icona={<Hourglass />} etichetta="In prova o presso esterni" valore={d.aperte.filter((l) => ['in_prova', 'esterna'].includes(faseDi(l))).length} nota="In attesa di rientro" />
+      )}
     </div>
   )
 }
@@ -436,19 +547,9 @@ function RiquadroAttenzione({ s }: { s: Stato }) {
       </li>,
     ),
   )
-  voci.push(
-    <li key="backup" className="flex items-start gap-3 rounded-lg px-2.5 py-2">
-      <span className="mt-0.5 rounded-md bg-blue-50 p-1.5 text-blue-700 dark:bg-blue-400/12 dark:text-blue-300"><HardDrive className="size-4" /></span>
-      <Link to="/impostazioni/backup" className="min-w-0 flex-1 hover:underline">
-        <p className="text-[0.9rem] font-medium text-fg">Copia esterna del backup</p>
-        <p className="truncate text-[0.8rem] text-fg-3">Ultima copia su chiavetta 9 giorni fa: collegala per aggiornarla</p>
-      </Link>
-    </li>,
-  )
-
   return (
     <Scheda className="h-full" corpo="p-2" icona={<AlertTriangle />} titolo="Da sistemare">
-      <ul className="flex flex-col">{voci}</ul>
+      {voci.length ? <ul className="flex flex-col">{voci}</ul> : <Vuoto titolo="Niente da sistemare" testo="Ritiri registrati, nessuna lavorazione sospesa o presso laboratori esterni." />}
     </Scheda>
   )
 }

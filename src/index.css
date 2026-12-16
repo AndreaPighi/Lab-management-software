@@ -152,6 +152,11 @@ body {
     radial-gradient(ellipse 70% 60% at 100% 100%, rgb(8 47 51 / 0.9), transparent 70%),
     linear-gradient(155deg, #0f8f86 0%, #0b5a5f 45%, #08343a 100%);
 }
+.intestazione-oggi {
+  background:
+    radial-gradient(ellipse 60% 120% at 100% 0%, var(--accent-soft), transparent 70%),
+    linear-gradient(180deg, var(--surface) 0%, var(--surface) 100%);
+}
 .menu-laterale {
   background:
     radial-gradient(ellipse 120% 40% at 0% 0%, rgb(45 212 191 / 0.16), transparent 70%),
@@ -298,4 +303,41 @@ body {
 }
 .calendario .giorno-festivo {
   background: color-mix(in srgb, var(--danger-soft) 70%, transparent);
+}
+
+/* ------------------------------------------------------------------
+   Stampa (cedolini): si stampa solo l'area dedicata, su carta bianca
+   ------------------------------------------------------------------ */
+.area-stampa {
+  display: none;
+}
+.carta {
+  color-scheme: light;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+@media print {
+  @page {
+    size: A5;
+    margin: 10mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  body > *:not(.area-stampa) {
+    display: none !important;
+  }
+  .area-stampa {
+    display: block;
+  }
+  .area-stampa .cedolino {
+    max-width: none;
+    padding: 0;
+    box-shadow: none;
+    break-after: page;
+  }
+  .area-stampa .cedolino:last-child {
+    break-after: auto;
+  }
 }

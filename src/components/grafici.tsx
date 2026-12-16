@@ -174,16 +174,20 @@ export function Indicatore({
       type={onClick ? 'button' : undefined}
       onClick={onClick}
       className={cx(
-        'flex min-w-0 flex-col gap-1 rounded-xl border bg-surface px-4 py-3.5 text-left shadow-card transition-colors',
-        allarme ? 'border-red-200 dark:border-red-400/30' : 'border-line',
-        onClick && 'hover:border-line-strong',
+        'group flex min-w-0 flex-col gap-1 rounded-2xl border bg-surface px-4 py-3.5 text-left shadow-card transition-all',
+        allarme ? 'border-red-200 bg-gradient-to-br from-red-50/80 to-surface dark:border-red-400/30 dark:from-red-400/[0.07]' : 'border-line',
+        onClick && 'hover:-translate-y-px hover:border-line-strong hover:shadow-pop',
       )}
     >
-      <span className="flex items-center gap-2 text-[0.84rem] font-medium text-fg-2 [&_svg]:size-4">
-        {icona && <span className={allarme ? 'text-red-600 dark:text-red-400' : 'text-fg-3'}>{icona}</span>}
-        {etichetta}
+      <span className="flex items-center gap-2.5 text-[0.84rem] font-medium text-fg-2 [&_svg]:size-4">
+        {icona && (
+          <span className={cx('inline-flex size-7 items-center justify-center rounded-lg', allarme ? 'bg-red-100 text-red-600 dark:bg-red-400/15 dark:text-red-400' : 'bg-accent-soft text-accent-soft-fg')}>
+            {icona}
+          </span>
+        )}
+        <span className="truncate">{etichetta}</span>
       </span>
-      <span className={cx('tabular text-[1.75rem] leading-tight font-semibold tracking-tight', allarme ? 'text-red-600 dark:text-red-400' : 'text-fg')}>
+      <span className={cx('tabular mt-1 text-[1.85rem] leading-tight font-bold tracking-tight', allarme ? 'text-red-600 dark:text-red-400' : 'text-fg')}>
         {valore}
       </span>
       {nota && <span className="truncate text-[0.8rem] text-fg-3">{nota}</span>}

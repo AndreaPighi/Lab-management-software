@@ -51,6 +51,8 @@ import { cx, plurale, prezzo } from '../../lib/format'
 import { useCreazione } from '../layout/creazione'
 import { ChipScadenza, IconaPriorita, PillolaStato } from './componenti'
 import { SchemaArcata } from './SchemaArcata'
+import { AnteprimaCedolini } from './Cedolino'
+import { usePermesso } from '../../lib/sessione'
 
 const PERCORSO = ['s-ricevuta', 's-lavorazione', 's-prova', 's-pronta', 's-consegnata']
 
@@ -71,7 +73,9 @@ export function SchedaLavorazione() {
 function Dettaglio({ s, l }: { s: Stato; l: Lavorazione }) {
   const avviso = useAvviso()
   const crea = useCreazione()
-  const [dialogo, setDialogo] = useState<'consegna' | 'sospendi' | 'rifacimento' | 'esterno' | 'comunicazione' | null>(null)
+  const [dialogo, setDialogo] = useState<'consegna' | 'sospendi' | 'rifacimento' | 'esterno' | 'comunicazione' | 'cedolino' | null>(null)
+  const vedePrezzi = usePermesso('prezzi')
+  const puoEliminare = usePermesso('eliminazioni')
   const cliente = clienteDi(s, l.clienteId)!
   const dentista = contattoDi(s, l.prescrittoreId)
   const paziente = s.pazienti.find((p) => p.id === l.pazienteId)
@@ -134,6 +138,9 @@ function Dettaglio({ s, l }: { s: Stato; l: Lavorazione }) {
               </VoceMenu>
             ))}
           </Menu>
+          {(fase === 'pronta' || fase === 'consegnata') && (
+            <Pulsante icona={<Printer />} onClick={() => setDialogo('cedolino')}>Cedolino</Pulsante>
+          )}
           {prossima && (
             <Pulsante variante="primario" icona={prossima.icona} onClick={() => cambia(prossima.stato)}>
               {prossima.testo}
@@ -149,9 +156,13 @@ function Dettaglio({ s, l }: { s: Stato; l: Lavorazione }) {
             <VoceMenu icona={<Building2 />} onSeleziona={() => setDialogo('esterno')}>Affida a laboratorio esterno</VoceMenu>
             <VoceMenu icona={<PauseCircle />} onSeleziona={() => setDialogo('sospendi')}>Sospendi</VoceMenu>
             <VoceMenu icona={<Copy />} onSeleziona={nonImplementata}>Duplica</VoceMenu>
-            <VoceMenu icona={<Printer />} onSeleziona={nonImplementata}>Stampa scheda</VoceMenu>
-            <SeparatoreMenu />
-            <VoceMenu icona={<Trash2 />} pericolo onSeleziona={nonImplementata}>Elimina…</VoceMenu>
+            <VoceMenu icona={<Printer />} onSeleziona={() => setDialogo('cedolino')}>Stampa cedolino</VoceMenu>
+            {puoEliminare && (
+              <>
+                <SeparatoreMenu />
+                <VoceMenu icona={<Trash2 />} pericolo onSeleziona={nonImplementata}>Elimina…</VoceMenu>
+              </>
+            )}
           </Menu>
         </div>
       </div>
@@ -168,14 +179,14 @@ function Dettaglio({ s, l }: { s: Stato; l: Lavorazione }) {
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-5">
-          <Scheda titolo="Lavoro da eseguire" corpo="p-0" azioni={<span className="tabular pr-1 text-[0.95rem] font-semibold text-fg">{prezzo(totaleLavorazione(l))}</span>}>
+          <Scheda titolo="Lavoro da eseguire" corpo="p-0" azioni={vedePrezzi && <span className="tabular pr-1 text-[0.95rem] font-semibold text-fg">{prezzo(totaleLavorazione(l))}</span>}>
             <table className="w-full text-left text-[0.92rem]">
               <thead className="border-b border-line text-[0.8rem] text-fg-3">
                 <tr>
                   <th className="px-4 py-2 font-medium">Voce</th>
                   <th className="px-4 py-2 font-medium">Materiale</th>
                   <th className="px-4 py-2 font-medium">Colore</th>
-                  <th className="px-4 py-2 text-right font-medium">Prezzo</th>
+                  {vedePrezzi && <th className="px-4 py-2 text-right font-medium">Prezzo</th>}
                 </tr>
               </thead>
               <tbody>
@@ -187,7 +198,7 @@ function Dettaglio({ s, l }: { s: Stato; l: Lavorazione }) {
                     </td>
                     <td className="px-4 py-2.5 text-fg-2">{v.materiale ?? '—'}</td>
                     <td className="px-4 py-2.5 text-fg-2">{v.colore ?? '—'}</td>
-                    <td className="tabular px-4 py-2.5 text-right text-fg-2">{prezzo(v.prezzoCent)}</td>
+                    {vedePrezzi && <td className="tabular px-4 py-2.5 text-right text-fg-2">{prezzo(v.prezzoCent)}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -301,6 +312,7 @@ function Dettaglio({ s, l }: { s: Stato; l: Lavorazione }) {
       </div>
 
       <DialogoConsegna aperto={dialogo === 'consegna'} l={l} onChiudi={() => setDialogo(null)} />
+      <AnteprimaCedolini aperto={dialogo === 'cedolino'} s={s} lavorazioni={[l]} onChiudi={() => setDialogo(null)} />
       <DialogoSospendi aperto={dialogo === 'sospendi'} l={l} onChiudi={() => setDialogo(null)} />
       <DialogoEsterno aperto={dialogo === 'esterno'} l={l} onChiudi={() => setDialogo(null)} />
       <DialogoRifacimento aperto={dialogo === 'rifacimento'} l={l} onChiudi={() => setDialogo(null)} />
