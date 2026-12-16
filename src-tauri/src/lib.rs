@@ -1,0 +1,79 @@
+//! Gestionale del Laboratorio Odontotecnico Christian – logica applicativa e guscio desktop.
+
+mod commands;
+mod db;
+mod errore;
+mod services;
+mod stato;
+
+use std::time::Duration;
+
+use tauri::Manager;
+use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
+
+use stato::Stato;
+
+/// Cartella dei dati in %LOCALAPPDATA%, separata dal programma (docs §6.3).
+/// Le prove di sviluppo usano una cartella a parte, così non toccano mai i dati veri.
+const CARTELLA_DATI: &str = if cfg!(debug_assertions) { "GestionaleLab-sviluppo" } else { "GestionaleLab" };
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        // Un solo programma aperto alla volta: un secondo avvio riporta in primo piano la finestra esistente.
+        .plugin(tauri_plugin_single_instance::init(|app, _argomenti, _cartella| {
+            if let Some(finestra) = app.get_webview_window("main") {
+                let _ = finestra.unminimize();
+                let _ = finestra.set_focus();
+            }
+        }))
+        .setup(|app| {
+            let cartella = app.path().local_data_dir()?.join(CARTELLA_DATI);
+            std::fs::create_dir_all(cartella.join("log"))?;
+
+            // Registro tecnico degli errori: senza dati dei pazienti, file piccolo che si rinnova da solo.
+            let mut registro = tauri_plugin_log::Builder::new()
+                .clear_targets()
+                .target(Target::new(TargetKind::Folder { path: cartella.join("log"), file_name: Some("gestionale".into()) }))
+                .level(log::LevelFilter::Info)
+                .max_file_size(512 * 1024)
+                .rotation_strategy(RotationStrategy::KeepOne);
+            if cfg!(debug_assertions) {
+                registro = registro.target(Target::new(TargetKind::Stdout));
+            }
+            app.handle().plugin(registro.build())?;
+
+            let versione = app.package_info().version.to_string();
+            log::info!("avvio della versione {versione}");
+            app.manage(Stato::avvia(cartella, versione));
+
+            // Copia automatica all'avvio e poi un controllo ogni ora (per chi lascia il programma aperto per giorni).
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                loop {
+                    handle.state::<Stato>().copia_automatica_se_serve();
+                    std::thread::sleep(Duration::from_secs(60 * 60));
+                }
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::stato_avvio,
+            commands::configura_primo_avvio,
+            commands::accedi,
+            commands::esci,
+            commands::profili,
+            commands::crea_profilo,
+            commands::modifica_profilo,
+            commands::cambia_pin,
+            commands::permessi,
+            commands::imposta_permesso,
+            commands::salva_laboratorio,
+            commands::salva_preferenze,
+            commands::copie,
+            commands::crea_copia,
+            commands::apri_cartella,
+        ])
+        .run(tauri::generate_context!())
+        .expect("impossibile avviare il programma");
+}

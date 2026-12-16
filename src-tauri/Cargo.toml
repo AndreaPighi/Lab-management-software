@@ -1,0 +1,47 @@
+[package]
+name = "gestionale-christian"
+version = "0.1.0"
+description = "Gestionale del Laboratorio Odontotecnico Christian"
+authors = ["Laboratorio Odontotecnico Christian"]
+license = ""
+repository = ""
+edition = "2024"
+rust-version = "1.92"
+
+[lib]
+name = "gestionale_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8.1", features = [] }
+
+[dependencies]
+serde_json = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+log = "0.4"
+tauri = { version = "2.13.1", features = [] }
+tauri-plugin-log = "2"
+tauri-plugin-single-instance = "2"
+rusqlite = { version = "0.37", features = ["bundled"] }
+argon2 = "0.5"
+password-hash = { version = "0.5", features = ["getrandom"] }
+uuid = { version = "1", features = ["v7"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
+sha2 = "0.10"
+flate2 = "1"
+tar = { version = "0.4", default-features = false }
+thiserror = "2"
+
+# Durante lo sviluppo le librerie di calcolo girano ottimizzate (il PIN si verifica in un attimo)
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3
+
+# Programma finale piccolo e veloce
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

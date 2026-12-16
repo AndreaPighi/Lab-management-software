@@ -1,0 +1,90 @@
+//! Connessione al database SQLite e migrazioni (docs §8.5).
+
+use std::path::Path;
+
+use rusqlite::Connection;
+
+use crate::errore::{Errore, Risultato};
+
+/// Script numerati: la posizione nell'elenco è il numero di versione (1, 2, …).
+/// Non si modifica mai uno script già distribuito: si aggiunge il successivo.
+const MIGRAZIONI: &[&str] = &[include_str!("../migrations/0001_fondamenta.sql")];
+
+pub const VERSIONE_SCHEMA: i64 = MIGRAZIONI.len() as i64;
+
+pub fn apri(percorso: &Path) -> Risultato<Connection> {
+    let conn = Connection::open(percorso)?;
+    configura(&conn)?;
+    Ok(conn)
+}
+
+/// Impostazioni di ogni connessione: scrittura sicura (WAL), vincoli attivi, attesa se il file è occupato.
+pub fn configura(conn: &Connection) -> Risultato<()> {
+    let _: String = conn.pragma_update_and_check(None, "journal_mode", "WAL", |r| r.get(0))?;
+    conn.pragma_update(None, "foreign_keys", "ON")?;
+    conn.pragma_update(None, "synchronous", "NORMAL")?;
+    conn.pragma_update(None, "busy_timeout", 5000)?;
+    Ok(())
+}
+
+pub fn versione(conn: &Connection) -> Risultato<i64> {
+    Ok(conn.pragma_query_value(None, "user_version", |r| r.get(0))?)
+}
+
+/// Un database creato da una versione più recente del programma non si apre: si rischierebbe di danneggiarlo.
+pub fn controlla_compatibile(conn: &Connection) -> Risultato<i64> {
+    let v = versione(conn)?;
+    if v > VERSIONE_SCHEMA {
+        return Err(Errore::dominio(
+            "DATABASE_PIU_RECENTE",
+            "I dati sono stati aggiornati da una versione più recente del programma. Installa l'ultima versione per aprirli.",
+        ));
+    }
+    Ok(v)
+}
+
+/// Porta il database all'ultima versione. Ogni script gira in una transazione:
+/// se qualcosa va storto, il database resta com'era.
+pub fn migra(conn: &mut Connection) -> Risultato<()> {
+    let attuale = controlla_compatibile(conn)?;
+    for (i, sql) in MIGRAZIONI.iter().enumerate().skip(attuale as usize) {
+        let numero = i as i64 + 1;
+        let tx = conn.transaction()?;
+        tx.execute_batch(sql)?;
+        tx.pragma_update(None, "user_version", numero)?;
+        tx.commit()?;
+        log::info!("database aggiornato alla versione {numero}");
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+pub fn in_memoria() -> Connection {
+    let mut conn = Connection::open_in_memory().unwrap();
+    conn.pragma_update(None, "foreign_keys", "ON").unwrap();
+    migra(&mut conn).unwrap();
+    conn
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    #[test]
+    fn migrazioni_da_zero_e_idempotenti() {
+        let mut conn = in_memoria();
+        assert_eq!(versione(&conn).unwrap(), VERSIONE_SCHEMA);
+        migra(&mut conn).unwrap();
+        assert_eq!(versione(&conn).unwrap(), VERSIONE_SCHEMA);
+        let n: i64 = conn.query_row("SELECT count(*) FROM role_permissions", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 8);
+    }
+
+    #[test]
+    fn rifiuta_database_piu_recente() {
+        let mut conn = in_memoria();
+        conn.pragma_update(None, "user_version", VERSIONE_SCHEMA + 1).unwrap();
+        let e = migra(&mut conn).unwrap_err();
+        assert_eq!(e.codice(), "DATABASE_PIU_RECENTE");
+    }
+}

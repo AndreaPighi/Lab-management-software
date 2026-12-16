@@ -1,0 +1,229 @@
+//! Comandi chiamati dall'interfaccia. Sono sottili: controllano chi sta lavorando e passano ai servizi,
+//! che validano sempre i dati ricevuti (docs §6.1).
+//!
+//! Sono `async` così girano fuori dal thread della finestra: la finestra non si blocca mai.
+
+use chrono::{Local, Utc};
+use serde::{Deserialize, Serialize};
+use tauri::State;
+
+use crate::errore::{Errore, Risultato};
+use crate::services::accesso::{self, DatiProfilo, Permesso, PermessiRuoli, Profilo, Ruolo, Sessione};
+use crate::services::copie::{self, Copia, TipoCopia};
+use crate::services::impostazioni::{self, Laboratorio, Preferenze};
+use crate::stato::Stato;
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StatoAvvio {
+    /// "pronto", "primo_avvio" oppure "errore".
+    stato: &'static str,
+    errore: Option<String>,
+    versione: String,
+    cartella_dati: String,
+    laboratorio: Option<Laboratorio>,
+    /// Profili attivi, per la schermata di accesso.
+    profili: Vec<Profilo>,
+    preferenze: Option<Preferenze>,
+}
+
+#[tauri::command]
+pub async fn stato_avvio(stato: State<'_, Stato>) -> Risultato<StatoAvvio> {
+    let mut risposta = StatoAvvio {
+        stato: "errore",
+        errore: stato.errore_avvio().map(String::from),
+        versione: stato.programma.clone(),
+        cartella_dati: stato.cartella.to_string_lossy().into_owned(),
+        laboratorio: None,
+        profili: Vec::new(),
+        preferenze: None,
+    };
+    if risposta.errore.is_some() {
+        return Ok(risposta);
+    }
+    stato.con_db(|conn| {
+        risposta.stato = if accesso::ci_sono_profili(conn)? { "pronto" } else { "primo_avvio" };
+        risposta.laboratorio = Some(impostazioni::laboratorio(conn)?);
+        risposta.profili = accesso::profili(conn, true)?;
+        risposta.preferenze = Some(impostazioni::preferenze(conn)?);
+        Ok(())
+    })?;
+    Ok(risposta)
+}
+
+/* ------------------------------------------------------------------ Primo avvio */
+
+#[derive(Deserialize)]
+pub struct NuovoAccesso {
+    nome: String,
+    pin: String,
+}
+
+#[derive(Deserialize)]
+pub struct DatiPrimoAvvio {
+    laboratorio: String,
+    titolare: NuovoAccesso,
+    segretario: Option<NuovoAccesso>,
+}
+
+/// Crea il laboratorio e i profili la prima volta che il programma si apre. Poi non è più possibile.
+#[tauri::command]
+pub async fn configura_primo_avvio(stato: State<'_, Stato>, dati: DatiPrimoAvvio) -> Risultato<Sessione> {
+    let sessione = stato.con_db(|conn| {
+        let tx = conn.unchecked_transaction()?;
+        if accesso::ci_sono_profili(&tx)? {
+            return Err(Errore::dominio("GIA_CONFIGURATO", "Il programma è già stato configurato."));
+        }
+        let titolare = accesso::crea_profilo(
+            &tx,
+            &DatiProfilo {
+                nome: dati.titolare.nome,
+                qualifica: "Titolare · odontotecnico".into(),
+                ruolo: Ruolo::Titolare,
+                tono: "teal".into(),
+                persona: true,
+                attivo: true,
+            },
+            &dati.titolare.pin,
+            None,
+        )?;
+        impostazioni::scrivi_laboratorio(&tx, &Laboratorio { nome: dati.laboratorio, ..Default::default() }, Some(&titolare.id))?;
+        if let Some(s) = dati.segretario {
+            let generico = ["segretario", "segretaria", "segreteria"].contains(&s.nome.trim().to_lowercase().as_str());
+            accesso::crea_profilo(
+                &tx,
+                &DatiProfilo {
+                    nome: s.nome,
+                    qualifica: "Segreteria · accettazione, agenda e consegne".into(),
+                    ruolo: Ruolo::Segreteria,
+                    tono: "amber".into(),
+                    persona: !generico,
+                    attivo: true,
+                },
+                &s.pin,
+                Some(&titolare.id),
+            )?;
+        }
+        tx.commit()?;
+        accesso::sessione(conn, &titolare.id)
+    })?;
+    stato.imposta_sessione(Some(sessione.clone()));
+    // Prima copia subito: nessun dato deve esistere senza una copia.
+    stato.copia_automatica_se_serve();
+    Ok(sessione)
+}
+
+/* ------------------------------------------------------------------ Accesso */
+
+#[tauri::command]
+pub async fn accedi(stato: State<'_, Stato>, profilo_id: String, pin: String) -> Risultato<Sessione> {
+    let s = stato.con_db(|conn| accesso::accedi(conn, &profilo_id, &pin, Utc::now()))?;
+    stato.imposta_sessione(Some(s.clone()));
+    Ok(s)
+}
+
+/// Blocco del programma o uscita dal profilo: per continuare serve di nuovo il PIN.
+#[tauri::command]
+pub async fn esci(stato: State<'_, Stato>) -> Risultato<()> {
+    stato.imposta_sessione(None);
+    Ok(())
+}
+
+/* ------------------------------------------------------------------ Profili e permessi */
+
+#[tauri::command]
+pub async fn profili(stato: State<'_, Stato>) -> Risultato<Vec<Profilo>> {
+    stato.sessione()?;
+    stato.con_db(|conn| accesso::profili(conn, false))
+}
+
+#[tauri::command]
+pub async fn crea_profilo(stato: State<'_, Stato>, dati: DatiProfilo, pin: String) -> Risultato<Profilo> {
+    let s = stato.sessione()?;
+    accesso::richiedi(&s, Permesso::Impostazioni)?;
+    stato.con_db(|conn| accesso::crea_profilo(conn, &dati, &pin, Some(&s.utente.id)))
+}
+
+#[tauri::command]
+pub async fn modifica_profilo(stato: State<'_, Stato>, id: String, dati: DatiProfilo) -> Risultato<Profilo> {
+    let s = stato.sessione()?;
+    let p = stato.con_db(|conn| accesso::modifica_profilo(conn, &id, &dati, &s))?;
+    if p.id == s.utente.id {
+        stato.imposta_sessione(Some(Sessione { utente: p.clone(), ..s }));
+    }
+    Ok(p)
+}
+
+#[tauri::command]
+pub async fn cambia_pin(stato: State<'_, Stato>, id: String, attuale: Option<String>, nuovo: String) -> Risultato<()> {
+    let s = stato.sessione()?;
+    stato.con_db(|conn| accesso::cambia_pin(conn, &id, attuale.as_deref(), &nuovo, &s))
+}
+
+#[tauri::command]
+pub async fn permessi(stato: State<'_, Stato>) -> Risultato<PermessiRuoli> {
+    stato.sessione()?;
+    stato.con_db(accesso::permessi_ruoli)
+}
+
+#[tauri::command]
+pub async fn imposta_permesso(
+    stato: State<'_, Stato>,
+    ruolo: Ruolo,
+    permesso: Permesso,
+    valore: bool,
+) -> Risultato<PermessiRuoli> {
+    let s = stato.sessione()?;
+    stato.con_db(|conn| {
+        accesso::imposta_permesso(conn, ruolo, permesso, valore, &s)?;
+        accesso::permessi_ruoli(conn)
+    })
+}
+
+/* ------------------------------------------------------------------ Impostazioni */
+
+#[tauri::command]
+pub async fn salva_laboratorio(stato: State<'_, Stato>, dati: Laboratorio) -> Risultato<Laboratorio> {
+    let s = stato.sessione()?;
+    stato.con_db(|conn| impostazioni::salva_laboratorio(conn, &dati, &s))
+}
+
+#[tauri::command]
+pub async fn salva_preferenze(stato: State<'_, Stato>, dati: Preferenze) -> Risultato<Preferenze> {
+    let s = stato.sessione()?;
+    stato.con_db(|conn| impostazioni::salva_preferenze(conn, &dati, &s))
+}
+
+/* ------------------------------------------------------------------ Copie di sicurezza */
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ElencoCopie {
+    cartella: String,
+    copie: Vec<Copia>,
+}
+
+#[tauri::command]
+pub async fn copie(stato: State<'_, Stato>) -> Risultato<ElencoCopie> {
+    stato.sessione()?;
+    let cartella = stato.cartella_copie();
+    Ok(ElencoCopie { cartella: cartella.to_string_lossy().into_owned(), copie: copie::elenco(&cartella)? })
+}
+
+#[tauri::command]
+pub async fn crea_copia(stato: State<'_, Stato>) -> Risultato<Copia> {
+    stato.sessione()?;
+    stato.con_db(|conn| {
+        copie::crea(conn, &stato.cartella_copie(), TipoCopia::Manuale, &stato.programma, Local::now().naive_local())
+    })
+}
+
+/// Apre la cartella dei dati o delle copie in Esplora file.
+#[tauri::command]
+pub async fn apri_cartella(stato: State<'_, Stato>, quale: String) -> Risultato<()> {
+    stato.sessione()?;
+    let cartella = if quale == "copie" { stato.cartella_copie() } else { stato.cartella.clone() };
+    std::fs::create_dir_all(&cartella)?;
+    std::process::Command::new("explorer").arg(&cartella).spawn()?;
+    Ok(())
+}
