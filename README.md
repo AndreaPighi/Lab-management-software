@@ -12,7 +12,7 @@ Funziona completamente in locale: nessun abbonamento, nessun servizio cloud obbl
 | Analisi dei requisiti | Domande e risposte sul funzionamento del laboratorio | Completata (primo giro) |
 | Fase 1 – Analisi e progettazione | [`docs/01-analisi-e-progettazione.md`](docs/01-analisi-e-progettazione.md) | In revisione |
 | Fase 2 – Progettazione dell'interfaccia | [`docs/02-interfaccia.md`](docs/02-interfaccia.md) e prototipo [`docs/prototipo/index.html`](docs/prototipo/index.html) | In revisione |
-| Fase 3 – Sviluppo | Moduli sviluppati e verificati uno alla volta | Da iniziare |
+| Fase 3 – Sviluppo | Moduli sviluppati e verificati uno alla volta (§12 del documento di progettazione) | In corso: modulo 0 (fondamenta) pronto |
 | Fase 4 – Test e controllo qualità | | Da iniziare |
 | Fase 5 – Consegna | Installer `.exe`, versione portatile, manuali | Da iniziare |
 
@@ -21,14 +21,28 @@ Funziona completamente in locale: nessun abbonamento, nessun servizio cloud obbl
 Apri `docs/prototipo/index.html` con un doppio clic: si apre nel browser e funziona senza internet.
 I dati sono inventati e le modifiche non vengono salvate. Il PIN di prova di tutti i profili è `1234`. Dettagli in [`docs/02-interfaccia.md`](docs/02-interfaccia.md).
 
+## Il programma desktop
+
+Il programma vero è un'applicazione [Tauri](https://tauri.app): interfaccia React, logica in Rust, dati in un file SQLite.
+
+- **Primo avvio:** chiede il nome del laboratorio, il PIN del titolare e (facoltativo) il profilo del segretario.
+- **Dati:** `%LOCALAPPDATA%\GestionaleLab\` (database `gestionale.db`, cartella `backup`, cartella `log`).
+  Le prove di sviluppo usano `%LOCALAPPDATA%\GestionaleLab-sviluppo\`, così non toccano mai i dati veri.
+- **Copie di sicurezza:** una al giorno in automatico, verificata subito dopo la creazione; si tengono 14 giorni.
+- **Sezioni già collegate ai dati:** accesso, profili e permessi, dati del laboratorio, copie di sicurezza.
+  Le altre (lavorazioni, agenda, clienti…) compaiono nel menu come "presto" e arrivano con i moduli successivi.
+
 ## Sviluppo
 
-Serve [Node.js](https://nodejs.org) 22 o successivo.
+Servono [Node.js](https://nodejs.org) 22 o successivo e, per il programma desktop, Rust con gli strumenti di compilazione di Visual Studio (solo sul PC di chi sviluppa, non su quello del laboratorio).
 
 ```bash
 npm install
-npm run dev               # interfaccia in sviluppo su http://localhost:1420
+npm run dev               # interfaccia (prototipo) su http://localhost:1420
 npm run build:prototipo   # rigenera docs/prototipo/index.html
+npx tauri dev             # programma desktop in sviluppo (cartella dati di prova)
+npx tauri build           # installer: src-tauri/target/release/bundle/nsis/*.exe
+cd src-tauri && cargo test  # test automatici della logica (database, PIN, permessi, copie)
 ```
 
 ## Regola importante sui dati
