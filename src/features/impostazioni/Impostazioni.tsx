@@ -31,6 +31,8 @@ import { categorie, coloriVita, laboratorio, materiali, motiviRifacimento, NOMI_
 import type { Fase, Permessi, Ruolo } from '../../api/types'
 import { azioni, useArchivio } from '../../api/mock/store'
 import { usePermesso } from '../../lib/sessione'
+import { DESKTOP } from '../../api/piattaforma'
+import { CopieDesktop, DatiDesktop, LaboratorioDesktop, ProfiliDesktop } from '../../desktop/ImpostazioniDesktop'
 import { Logo } from '../../components/marchio'
 import { useAvviso } from '../../components/avvisi'
 import { Avatar, Campo, CampoTesto, Interruttore, Pillola, Pulsante, Puntino, Scheda, Segmenti, Selezione, Suggerimento } from '../../components/ui'
@@ -66,9 +68,13 @@ const SEZIONI: { id: string; nome: string; icona: ReactNode; gruppo: string }[] 
 /** Sezioni aperte a tutti i profili: le altre richiedono il permesso "Impostazioni". */
 const SEZIONI_LIBERE = ['aspetto']
 
+/** Nel programma desktop, le sezioni già collegate ai dati veri. Le altre arrivano con i moduli successivi. */
+const SEZIONI_DESKTOP = ['laboratorio', 'profili', 'aspetto', 'backup', 'dati']
+
 export function Impostazioni() {
   const completo = usePermesso('impostazioni')
-  const visibili = completo ? SEZIONI : SEZIONI.filter((x) => SEZIONI_LIBERE.includes(x.id))
+  const disponibili = DESKTOP ? SEZIONI.filter((x) => SEZIONI_DESKTOP.includes(x.id)) : SEZIONI
+  const visibili = completo ? disponibili : disponibili.filter((x) => SEZIONI_LIBERE.includes(x.id))
   const { sezione: richiesta } = useParams()
   const sezione = richiesta && visibili.some((x) => x.id === richiesta) ? richiesta : visibili[0].id
   const gruppi = [...new Set(visibili.map((x) => x.gruppo))]
@@ -105,15 +111,26 @@ export function Impostazioni() {
             </Suggerimento>
           </div>
         )}
-        {sezione === 'laboratorio' && <SezioneLaboratorio />}
-        {sezione === 'stati' && <SezioneStati />}
-        {sezione === 'backup' && <SezioneBackup />}
         {sezione === 'aspetto' && <SezioneAspetto />}
-        {sezione === 'tipologie' && <SezioneTipologie />}
-        {sezione === 'agenda' && <SezioneAgenda />}
-        {sezione === 'profili' && <SezioneProfili />}
-        {sezione === 'privacy' && <SezionePrivacy />}
-        {sezione === 'dati' && <SezioneDati />}
+        {DESKTOP ? (
+          <>
+            {sezione === 'laboratorio' && <LaboratorioDesktop />}
+            {sezione === 'profili' && <ProfiliDesktop />}
+            {sezione === 'backup' && <CopieDesktop />}
+            {sezione === 'dati' && <DatiDesktop />}
+          </>
+        ) : (
+          <>
+            {sezione === 'laboratorio' && <SezioneLaboratorio />}
+            {sezione === 'stati' && <SezioneStati />}
+            {sezione === 'backup' && <SezioneBackup />}
+            {sezione === 'tipologie' && <SezioneTipologie />}
+            {sezione === 'agenda' && <SezioneAgenda />}
+            {sezione === 'profili' && <SezioneProfili />}
+            {sezione === 'privacy' && <SezionePrivacy />}
+            {sezione === 'dati' && <SezioneDati />}
+          </>
+        )}
         {['campi', 'dashboard'].includes(sezione) && <SezioneInArrivo nome={SEZIONI.find((x) => x.id === sezione)!.nome} />}
       </div>
     </div>

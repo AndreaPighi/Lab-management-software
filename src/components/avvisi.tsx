@@ -1,4 +1,4 @@
-import { CheckCircle2, Info, X } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react'
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
 import { cx } from '../lib/format'
 
@@ -9,7 +9,7 @@ import { cx } from '../lib/format'
 interface Avviso {
   id: number
   testo: string
-  tipo: 'successo' | 'info'
+  tipo: 'successo' | 'info' | 'errore'
   annulla?: () => void
 }
 
@@ -28,7 +28,7 @@ export function FornitoreAvvisi({ children }: { children: ReactNode }) {
     (a: Omit<Avviso, 'id'>) => {
       const id = ++progressivo
       setAvvisi((prec) => [...prec.slice(-2), { ...a, id }])
-      setTimeout(() => chiudi(id), a.annulla ? 7000 : 4000)
+      setTimeout(() => chiudi(id), a.annulla || a.tipo === 'errore' ? 7000 : 4000)
     },
     [chiudi],
   )
@@ -44,6 +44,8 @@ export function FornitoreAvvisi({ children }: { children: ReactNode }) {
           >
             {a.tipo === 'successo' ? (
               <CheckCircle2 className="size-[18px] shrink-0 text-green-600 dark:text-green-400" aria-hidden="true" />
+            ) : a.tipo === 'errore' ? (
+              <AlertCircle className="size-[18px] shrink-0 text-danger" aria-hidden="true" />
             ) : (
               <Info className="size-[18px] shrink-0 text-blue-600 dark:text-blue-400" aria-hidden="true" />
             )}

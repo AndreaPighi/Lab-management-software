@@ -1,49 +1,15 @@
-import { HashRouter, Route, Routes } from 'react-router'
-import { FornitoreAvvisi } from './components/avvisi'
-import { FornitoreCreazione } from './features/layout/creazione'
-import { Struttura } from './features/layout/Struttura'
-import { Oggi } from './features/oggi/Oggi'
-import { Lavorazioni } from './features/lavorazioni/Lavorazioni'
-import { SchedaLavorazione } from './features/lavorazioni/SchedaLavorazione'
-import { Agenda } from './features/agenda/Agenda'
-import { Giro } from './features/giro/Giro'
-import { Attivita } from './features/attivita/Attivita'
-import { Clienti } from './features/clienti/Clienti'
-import { SchedaCliente } from './features/clienti/SchedaCliente'
-import { Riepiloghi } from './features/riepiloghi/Riepiloghi'
-import { Impostazioni } from './features/impostazioni/Impostazioni'
-import { Accesso } from './features/accesso/Accesso'
-import { useArchivio } from './api/mock/store'
+import { lazy, Suspense } from 'react'
+import { DESKTOP } from './api/piattaforma'
 
-/**
- * Navigazione con HashRouter: funziona sia nel programma desktop (Tauri)
- * sia aprendo il prototipo come file locale, senza server.
+/*
+ * Due applicazioni con la stessa interfaccia:
+ * - il programma desktop, collegato al database tramite la logica applicativa (Rust);
+ * - il prototipo, con dati di esempio in memoria, apribile anche come file nel browser.
+ * Ognuna carica solo il codice che le serve.
  */
+const AppDesktop = lazy(() => import('./desktop/AppDesktop').then((m) => ({ default: m.AppDesktop })))
+const AppPrototipo = lazy(() => import('./AppPrototipo').then((m) => ({ default: m.AppPrototipo })))
+
 export function App() {
-  const connesso = useArchivio((s) => s.connesso)
-  if (!connesso) return <Accesso />
-  return (
-    <HashRouter>
-      <FornitoreAvvisi>
-        <FornitoreCreazione>
-          <Routes>
-            <Route element={<Struttura />}>
-              <Route index element={<Oggi />} />
-              <Route path="lavorazioni" element={<Lavorazioni />} />
-              <Route path="lavorazioni/:id" element={<SchedaLavorazione />} />
-              <Route path="agenda" element={<Agenda />} />
-              <Route path="giro" element={<Giro />} />
-              <Route path="attivita" element={<Attivita />} />
-              <Route path="clienti" element={<Clienti />} />
-              <Route path="clienti/:id" element={<SchedaCliente />} />
-              <Route path="riepiloghi" element={<Riepiloghi />} />
-              <Route path="impostazioni" element={<Impostazioni />} />
-              <Route path="impostazioni/:sezione" element={<Impostazioni />} />
-              <Route path="*" element={<Oggi />} />
-            </Route>
-          </Routes>
-        </FornitoreCreazione>
-      </FornitoreAvvisi>
-    </HashRouter>
-  )
+  return <Suspense fallback={null}>{DESKTOP ? <AppDesktop /> : <AppPrototipo />}</Suspense>
 }

@@ -23,18 +23,21 @@ import {
   Lock,
   LogOut,
   UserRoundCog,
+  KeyRound,
 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { azioni, useArchivio } from '../../api/mock/store'
+import { useArchivio } from '../../api/mock/store'
+import { DESKTOP } from '../../api/piattaforma'
 import { attivitaAperte, eAperta, eInRitardo, oggiISO, tappeDelGiorno } from '../../api/selettori'
 import { Avatar, Kbd, Pulsante, PulsanteIcona } from '../../components/ui'
 import { Menu, SeparatoreMenu, TitoloMenu, VoceMenu } from '../../components/dialogo'
 import { useTema, type Tema } from '../../lib/tema'
 import { cx } from '../../lib/format'
-import { usePermesso, useUtente } from '../../lib/sessione'
+import { bloccaProgramma, esciDalProfilo, usePermesso, useUtente } from '../../lib/sessione'
 import { Marchio } from '../../components/marchio'
 import { useCreazione } from './creazione'
 import { RicercaGlobale } from './RicercaGlobale'
+import { DialogoPin } from '../../desktop/ImpostazioniDesktop'
 
 function useConteggi() {
   return useArchivio((s) => {
@@ -47,6 +50,9 @@ function useConteggi() {
     })
   })
 }
+
+/** Nel programma desktop, le sezioni già costruite. Le altre si vedono nel menu ma non si aprono ancora. */
+const SEZIONI_PRONTE = ['/', '/impostazioni']
 
 function VoceNavigazione({
   a,
@@ -63,6 +69,26 @@ function VoceNavigazione({
   allarme?: boolean
   ridotto: boolean
 }) {
+  if (DESKTOP && !SEZIONI_PRONTE.includes(a)) {
+    return (
+      <span
+        title={`${children}: in costruzione, arriva con i prossimi aggiornamenti`}
+        aria-disabled="true"
+        className={cx(
+          'flex h-10 cursor-default items-center gap-3 rounded-xl px-3 text-[0.93rem] font-medium text-[var(--side-fg-3)] opacity-60 [&_svg]:size-[18px]',
+          ridotto && 'justify-center px-0',
+        )}
+      >
+        {icona}
+        {!ridotto && (
+          <>
+            <span className="flex-1 truncate">{children}</span>
+            <span className="rounded-full border border-white/15 px-1.5 text-[0.66rem] font-semibold tracking-wide uppercase">presto</span>
+          </>
+        )}
+      </span>
+    )
+  }
   return (
     <NavLink
       to={a}
@@ -121,7 +147,9 @@ function SceltaTema() {
 
 function MenuProfilo({ ridotto }: { ridotto: boolean }) {
   const utente = useUtente()
+  const [cambioPin, setCambioPin] = useState(false)
   return (
+    <>
     <Menu
       allinea="start"
       innesco={
@@ -147,11 +175,14 @@ function MenuProfilo({ ridotto }: { ridotto: boolean }) {
       }
     >
       <TitoloMenu>{utente.nome}</TitoloMenu>
-      <VoceMenu icona={<Lock />} scorciatoia="Ctrl L" onSeleziona={() => azioni.blocca()}>Blocca il programma</VoceMenu>
-      <VoceMenu icona={<UserRoundCog />} onSeleziona={() => azioni.esci()}>Cambia profilo</VoceMenu>
+      <VoceMenu icona={<Lock />} scorciatoia="Ctrl L" onSeleziona={bloccaProgramma}>Blocca il programma</VoceMenu>
+      <VoceMenu icona={<UserRoundCog />} onSeleziona={esciDalProfilo}>Cambia profilo</VoceMenu>
+      {DESKTOP && <VoceMenu icona={<KeyRound />} onSeleziona={() => setCambioPin(true)}>Cambia il mio PIN</VoceMenu>}
       <SeparatoreMenu />
-      <VoceMenu icona={<LogOut />} onSeleziona={() => azioni.esci()}>Esci</VoceMenu>
+      <VoceMenu icona={<LogOut />} onSeleziona={esciDalProfilo}>Esci</VoceMenu>
     </Menu>
+    {cambioPin && <DialogoPin profilo={utente} sonoIo onChiudi={() => setCambioPin(false)} />}
+    </>
   )
 }
 
@@ -169,13 +200,13 @@ export function Struttura() {
 
   useEffect(() => {
     const tasto = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if (!DESKTOP && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setRicerca(true)
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') {
         e.preventDefault()
-        azioni.blocca()
+        bloccaProgramma()
       }
     }
     window.addEventListener('keydown', tasto)
@@ -184,9 +215,11 @@ export function Struttura() {
 
   return (
     <div className="flex h-screen flex-col overflow-hidden">
-      <div className="flex h-6 shrink-0 items-center justify-center gap-2 bg-amber-200/90 px-3 text-[0.76rem] font-medium text-amber-950 dark:bg-amber-400/20 dark:text-amber-100">
-        Prototipo · dati di esempio inventati · le modifiche non vengono salvate
-      </div>
+      {!DESKTOP && (
+        <div className="flex h-6 shrink-0 items-center justify-center gap-2 bg-amber-200/90 px-3 text-[0.76rem] font-medium text-amber-950 dark:bg-amber-400/20 dark:text-amber-100">
+          Prototipo · dati di esempio inventati · le modifiche non vengono salvate
+        </div>
+      )}
       <div className="flex min-h-0 flex-1">
         {/* Menu laterale */}
         <aside
@@ -224,7 +257,7 @@ export function Struttura() {
             <PulsanteIcona etichetta={ridotto ? 'Espandi il menu' : 'Riduci il menu'} onClick={() => setRidotto((r) => !r)}>
               {ridotto ? <PanelLeft /> : <PanelLeftClose />}
             </PulsanteIcona>
-            <button
+            {!DESKTOP && <button
               type="button"
               onClick={() => setRicerca(true)}
               className="flex h-9 w-full max-w-[460px] items-center gap-2.5 rounded-lg border border-line bg-surface-2 px-3 text-left text-[0.92rem] text-fg-3 transition-colors hover:border-line-strong hover:text-fg-2"
@@ -235,9 +268,9 @@ export function Struttura() {
                 <Kbd>Ctrl</Kbd>
                 <Kbd>K</Kbd>
               </span>
-            </button>
+            </button>}
             <div className="flex-1" />
-            <Menu
+            {!DESKTOP && <Menu
               innesco={
                 <Pulsante variante="primario" icona={<Plus />}>
                   Nuovo
@@ -250,7 +283,7 @@ export function Struttura() {
               <VoceMenu icona={<ListChecks />} scorciatoia="T" onSeleziona={() => crea.attivita()}>Attività</VoceMenu>
               <SeparatoreMenu />
               <VoceMenu icona={<Users />}>Cliente</VoceMenu>
-            </Menu>
+            </Menu>}
             <SceltaTema />
           </header>
           <main className="min-h-0 flex-1 overflow-y-auto">

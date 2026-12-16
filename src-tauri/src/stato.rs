@@ -9,7 +9,7 @@ use rusqlite::Connection;
 use crate::db;
 use crate::errore::{Errore, Risultato};
 use crate::services::accesso::Sessione;
-use crate::services::{copie, impostazioni};
+use crate::services::{accesso, copie, impostazioni};
 
 pub struct Stato {
     pub cartella: PathBuf,
@@ -74,7 +74,11 @@ impl Stato {
         let esito = self.con_db(|conn| {
             let adesso = Local::now().naive_local();
             let cartella = self.cartella_copie();
-            if impostazioni::preferenze(conn)?.copie_automatiche && copie::serve_automatica(&cartella, adesso)? {
+            // Prima della configurazione iniziale non c'è niente da proteggere.
+            let da_fare = accesso::ci_sono_profili(conn)?
+                && impostazioni::preferenze(conn)?.copie_automatiche
+                && copie::serve_automatica(&cartella, adesso)?;
+            if da_fare {
                 copie::crea(conn, &cartella, copie::TipoCopia::Automatica, &self.programma, adesso)?;
             }
             copie::pulisci(&cartella, adesso)?;

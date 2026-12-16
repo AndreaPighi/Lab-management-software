@@ -62,7 +62,8 @@ export interface Permessi {
   eliminazioni: boolean
 }
 
-export interface Utente {
+/** Profilo che usa il programma, come lo vede l'interfaccia (mai il PIN). */
+export interface Profilo {
   id: Id
   nome: string
   /** Descrizione breve mostrata sotto il nome, es. "Titolare · odontotecnico". */
@@ -71,7 +72,12 @@ export interface Utente {
   tono: Tono
   /** Vero se il nome è quello di una persona (si usa nei saluti), falso se è un ruolo generico. */
   persona: boolean
-  /** PIN di accesso (nel programma vero è salvato cifrato). */
+  /** Falso per i profili disattivati dal titolare (non compaiono all'accesso). */
+  attivo?: boolean
+}
+
+/** Profilo del prototipo: il PIN è in chiaro solo qui, per la prova. Nel programma vero è salvato cifrato. */
+export interface Utente extends Profilo {
   pin: string
 }
 

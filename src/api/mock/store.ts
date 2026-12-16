@@ -20,6 +20,7 @@ import type {
   Ruolo,
 } from '../types'
 import { oggi } from '../../lib/dates'
+import { DESKTOP } from '../piattaforma'
 
 export type TemaScelto = 'chiaro' | 'scuro' | 'sistema'
 
@@ -82,18 +83,21 @@ const salvaSessione = (utenteId: Id | null) => {
   }
 }
 
+/** Nel programma desktop i dati di esempio non devono mai comparire: l'archivio in memoria parte vuoto. */
+const esempio = !DESKTOP
+
 let stato: Stato = {
   utenteId: sessioneSalvata && demo.utenti.some((u) => u.id === sessioneSalvata) ? sessioneSalvata : 'u-titolare',
   connesso: !!sessioneSalvata,
   bloccato: false,
   permessi: structuredClone(demo.PERMESSI_RUOLO),
-  clienti: demo.clienti,
-  contatti: demo.contatti,
-  pazienti: demo.pazienti,
-  lavorazioni: demo.lavorazioni,
-  impegni: demo.impegni,
-  attivita: demo.attivita,
-  comunicazioni: demo.comunicazioni,
+  clienti: esempio ? demo.clienti : [],
+  contatti: esempio ? demo.contatti : [],
+  pazienti: esempio ? demo.pazienti : [],
+  lavorazioni: esempio ? demo.lavorazioni : [],
+  impegni: esempio ? demo.impegni : [],
+  attivita: esempio ? demo.attivita : [],
+  comunicazioni: esempio ? demo.comunicazioni : [],
   ordineGiro: {},
   widget: WIDGET_PREDEFINITI,
   ultimoNumero: 159,

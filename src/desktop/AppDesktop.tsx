@@ -1,0 +1,131 @@
+import { useEffect } from 'react'
+import { HashRouter, Navigate, Route, Routes } from 'react-router'
+import { AlertTriangle, RotateCw } from 'lucide-react'
+import { api, ErroreApi } from '../api/desktop'
+import { azioniDesktop, leggiDesktop, useDesktop } from '../api/sessione-desktop'
+import { FornitoreAvvisi } from '../components/avvisi'
+import { Logo } from '../components/marchio'
+import { Pulsante } from '../components/ui'
+import { SchermataAccesso } from '../features/accesso/Accesso'
+import { Impostazioni } from '../features/impostazioni/Impostazioni'
+import { FornitoreCreazione } from '../features/layout/creazione'
+import { Struttura } from '../features/layout/Struttura'
+import { Benvenuto } from './Benvenuto'
+import { PrimoAvvio } from './PrimoAvvio'
+
+/**
+ * Il programma desktop: carica lo stato dalla logica applicativa e decide cosa mostrare
+ * (primo avvio, accesso con PIN, programma).
+ */
+export function AppDesktop() {
+  const avvio = useDesktop((s) => s.avvio)
+  const erroreCaricamento = useDesktop((s) => s.erroreCaricamento)
+  const sessione = useDesktop((s) => s.sessione)
+  const ultimo = useDesktop((s) => (s.bloccato ? s.ultimoProfiloId : null))
+
+  useEffect(() => {
+    void azioniDesktop.carica()
+  }, [])
+
+  if (erroreCaricamento) return <SchermataProblema messaggio={erroreCaricamento} />
+  if (!avvio) return <Caricamento />
+  if (avvio.stato === 'errore') return <SchermataProblema messaggio={avvio.errore ?? ''} cartella={avvio.cartellaDati} />
+  if (avvio.stato === 'primo_avvio') return <PrimoAvvio />
+
+  const nomeLaboratorio = avvio.laboratorio?.nome ?? 'Laboratorio odontotecnico'
+  if (!sessione) {
+    return (
+      <SchermataAccesso
+        key={ultimo ?? 'scelta'}
+        profili={avvio.profili}
+        propostoId={ultimo}
+        nomeLaboratorio={nomeLaboratorio}
+        verifica={async (p, pin) => {
+          try {
+            const s = await api.accedi(p.id, pin)
+            return { ok: true, completa: () => azioniDesktop.entra(s) }
+          } catch (e) {
+            const errore = e instanceof ErroreApi ? e : null
+            return { ok: false, messaggio: errore?.message ?? 'PIN non corretto, riprova', attesaSecondi: errore?.attesaSecondi }
+          }
+        }}
+      />
+    )
+  }
+
+  return (
+    <HashRouter>
+      <BloccoAutomatico minuti={avvio.preferenze?.bloccoMinuti ?? 15} />
+      <FornitoreAvvisi>
+        <FornitoreCreazione>
+          <Routes>
+            <Route element={<Struttura />}>
+              <Route index element={<Benvenuto />} />
+              <Route path="impostazioni" element={<Impostazioni />} />
+              <Route path="impostazioni/:sezione" element={<Impostazioni />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Routes>
+        </FornitoreCreazione>
+      </FornitoreAvvisi>
+    </HashRouter>
+  )
+}
+
+/** Blocca il programma dopo un periodo senza uso (Impostazioni → Profili). */
+function BloccoAutomatico({ minuti }: { minuti: number }) {
+  useEffect(() => {
+    if (!minuti) return
+    let ultimaAttivita = Date.now()
+    const attivita = () => {
+      ultimaAttivita = Date.now()
+    }
+    const eventi = ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const
+    eventi.forEach((e) => window.addEventListener(e, attivita, { passive: true }))
+    const controllo = setInterval(() => {
+      if (Date.now() - ultimaAttivita >= minuti * 60_000 && leggiDesktop().sessione) void azioniDesktop.blocca()
+    }, 10_000)
+    return () => {
+      eventi.forEach((e) => window.removeEventListener(e, attivita))
+      clearInterval(controllo)
+    }
+  }, [minuti])
+  return null
+}
+
+function Caricamento() {
+  return (
+    <div className="flex h-screen items-center justify-center bg-surface">
+      <Logo className="size-14 animate-pulse" titolo="Avvio in corso" />
+    </div>
+  )
+}
+
+function SchermataProblema({ messaggio, cartella }: { messaggio: string; cartella?: string }) {
+  return (
+    <div className="flex h-screen items-center justify-center bg-surface-2 px-6">
+      <div className="w-full max-w-lg rounded-2xl border border-line bg-surface p-7 shadow-card">
+        <div className="flex items-center gap-3">
+          <span className="rounded-full bg-red-50 p-2.5 text-danger dark:bg-red-400/10">
+            <AlertTriangle className="size-5" />
+          </span>
+          <h1 className="text-[1.25rem] font-semibold text-fg">Il programma non riesce ad aprire i dati</h1>
+        </div>
+        <p className="mt-4 leading-relaxed text-fg-2">{messaggio}</p>
+        {cartella && (
+          <p className="mt-3 text-[0.86rem] text-fg-3">
+            Cartella dei dati: <span className="font-mono break-all">{cartella}</span>
+          </p>
+        )}
+        <p className="mt-3 text-[0.86rem] text-fg-3">I dati e le copie di sicurezza non sono stati toccati.</p>
+        {cartella ? (
+          <p className="mt-5 font-medium text-fg">Chiudi il programma e riaprilo. Se il messaggio torna, non cancellare niente e chiedi assistenza.</p>
+        ) : (
+          <Pulsante className="mt-6" variante="primario" icona={<RotateCw />} onClick={() => location.reload()}>
+            Riprova
+          </Pulsante>
+        )}
+      </div>
+    </div>
+  )
+}
