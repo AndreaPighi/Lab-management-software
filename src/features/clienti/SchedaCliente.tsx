@@ -12,6 +12,7 @@ import { cx, prezzoArrotondato } from '../../lib/format'
 import { Comunicazioni, DialogoComunicazione } from '../lavorazioni/SchedaLavorazione'
 import { RigaLavorazione } from '../lavorazioni/componenti'
 import { useCreazione } from '../layout/creazione'
+import { usePermesso } from '../../lib/sessione'
 
 type TabCliente = 'panoramica' | 'lavorazioni' | 'agenda' | 'comunicazioni' | 'note'
 
@@ -19,6 +20,7 @@ export function SchedaCliente() {
   const { id } = useParams()
   const s = useStato()
   const crea = useCreazione()
+  const vedePrezzi = usePermesso('prezzi')
   const avviso = useAvviso()
   const [scheda, setScheda] = useState<TabCliente>('panoramica')
   const [filtroLav, setFiltroLav] = useState<'aperte' | 'consegnate' | 'tutte'>('aperte')
@@ -120,10 +122,10 @@ export function SchedaCliente() {
       {scheda === 'panoramica' && (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div className="flex min-w-0 flex-col gap-5">
-            <div className="grid grid-cols-3 gap-4">
+            <div className={cx('grid gap-4', vedePrezzi ? 'grid-cols-3' : 'grid-cols-2')}>
               <Indicatore icona={<ClipboardList />} etichetta="Lavorazioni aperte" valore={dati.aperte.length} nota={dati.ritardo.length ? `${dati.ritardo.length} in ritardo` : 'Nessun ritardo'} allarme={dati.ritardo.length > 0} />
               <Indicatore icona={<Clock />} etichetta={`Consegnate a ${fmt(oggi(), 'MMMM')}`} valore={dati.consegnateMese.length} />
-              <Indicatore icona={<Euro />} etichetta={`Valore di ${fmt(oggi(), 'MMMM')}`} valore={prezzoArrotondato(dati.valoreMese)} />
+              {vedePrezzi && <Indicatore icona={<Euro />} etichetta={`Valore di ${fmt(oggi(), 'MMMM')}`} valore={prezzoArrotondato(dati.valoreMese)} />}
             </div>
             <Scheda titolo="Lavorazioni in corso" corpo="p-2"
               azioni={<Pulsante taglia="sm" variante="fantasma" icona={<ClipboardPlus />} onClick={() => crea.lavorazione({ clienteId: c.id })}>Nuova</Pulsante>}

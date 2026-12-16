@@ -33,6 +33,7 @@ import { dataCompatta, oggi } from '../../lib/dates'
 import { contiene, cx, prezzo } from '../../lib/format'
 import { useCreazione } from '../layout/creazione'
 import { ChipScadenza, IconaPriorita, PillolaStato } from './componenti'
+import { usePermesso } from '../../lib/sessione'
 
 type Filtro = 'aperte' | 'ritardo' | 'settimana' | 'consegnate' | 'tutte'
 type Ordine = { campo: 'codice' | 'paziente' | 'cliente' | 'consegna' | 'stato' | 'prezzo'; verso: 1 | -1 }
@@ -183,6 +184,7 @@ export function Lavorazioni() {
 /* ------------------------------------------------------------------ Elenco */
 
 function TabellaLavorazioni({ s, righe, ordine, onOrdina }: { s: Stato; righe: Lavorazione[]; ordine: Ordine; onOrdina: (o: Ordine) => void }) {
+  const vedePrezzi = usePermesso('prezzi')
   const naviga = useNavigate()
   const ordinate = useMemo(() => {
     const valore = (l: Lavorazione): string | number => {
@@ -237,7 +239,7 @@ function TabellaLavorazioni({ s, righe, ordine, onOrdina }: { s: Stato; righe: L
             <th scope="col" className="px-3 py-2.5 font-medium">Lavoro</th>
             <Intestazione campo="consegna">Consegna</Intestazione>
             <Intestazione campo="stato">Stato</Intestazione>
-            <Intestazione campo="prezzo" destra>Prezzo</Intestazione>
+            {vedePrezzi && <Intestazione campo="prezzo" destra>Prezzo</Intestazione>}
           </tr>
         </thead>
         <tbody>
@@ -273,14 +275,15 @@ function TabellaLavorazioni({ s, righe, ordine, onOrdina }: { s: Stato; righe: L
                 </td>
                 <td className="px-3 py-2.5"><ChipScadenza l={l} /></td>
                 <td className="px-3 py-2.5"><PillolaStato statoId={l.statoId} /></td>
-                <td className="tabular px-3 py-2.5 text-right text-fg-2">{prezzo(totaleLavorazione(l))}</td>
+                {vedePrezzi && <td className="tabular px-3 py-2.5 text-right text-fg-2">{prezzo(totaleLavorazione(l))}</td>}
               </tr>
             )
           })}
         </tbody>
       </table>
       <p className="border-t border-line bg-surface-2 px-4 py-2 text-[0.82rem] text-fg-3">
-        {righe.length} {righe.length === 1 ? 'lavorazione' : 'lavorazioni'} · totale {prezzo(righe.reduce((t, l) => t + totaleLavorazione(l), 0))}
+        {righe.length} {righe.length === 1 ? 'lavorazione' : 'lavorazioni'}
+        {vedePrezzi && ` · totale ${prezzo(righe.reduce((t, l) => t + totaleLavorazione(l), 0))}`}
       </p>
     </div>
   )

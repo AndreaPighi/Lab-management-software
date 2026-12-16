@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { addMonths, differenceInCalendarDays, isSameMonth, parseISO, startOfMonth } from 'date-fns'
-import { ChevronLeft, ChevronRight, Download, FileSpreadsheet, FileText, Clock, PackageCheck, RotateCcw, Euro } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, FileSpreadsheet, FileText, Clock, PackageCheck, RotateCcw, Euro, Lock } from 'lucide-react'
 import { useStato, type Stato } from '../../api/mock/store'
 import { categorie } from '../../api/mock/dati-demo'
 import {
@@ -20,9 +20,18 @@ import { BarreOrizzontali, Indicatore } from '../../components/grafici'
 import { IntestazionePagina, Pulsante, PulsanteIcona, Scheda, Segmenti, Vuoto } from '../../components/ui'
 import { dataBreve, fmt, maiuscolaIniziale, oggi } from '../../lib/dates'
 import { percentuale, plurale, prezzo, prezzoArrotondato } from '../../lib/format'
+import { usePermesso } from '../../lib/sessione'
 
 export function Riepiloghi() {
   const [vista, setVista] = useState<'mensile' | 'statistiche'>('mensile')
+  const permesso = usePermesso('riepiloghi')
+  if (!permesso) {
+    return (
+      <div className="p-10">
+        <Vuoto icona={<Lock />} titolo="Riepiloghi riservati" testo="Il titolare non ha dato a questo profilo l'accesso a riepiloghi e statistiche." />
+      </div>
+    )
+  }
   return (
     <div className="mx-auto max-w-[1180px] px-6 py-6">
       <IntestazionePagina

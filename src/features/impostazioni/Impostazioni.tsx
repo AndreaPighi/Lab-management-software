@@ -20,9 +20,18 @@ import {
   Upload,
   Download,
   Lock,
+  Euro,
+  BarChart3,
+  Settings,
+  Trash2,
+  Printer,
+  Timer,
 } from 'lucide-react'
-import { categorie, coloriVita, materiali, motiviRifacimento, priorita, stati, tipiAttivita, tipiImpegno, tipologie, utenti, vociMaterialeRicevuto } from '../../api/mock/dati-demo'
-import type { Fase } from '../../api/types'
+import { categorie, coloriVita, laboratorio, materiali, motiviRifacimento, NOMI_RUOLO, priorita, stati, tipiAttivita, tipiImpegno, tipologie, utenti, vociMaterialeRicevuto } from '../../api/mock/dati-demo'
+import type { Fase, Permessi, Ruolo } from '../../api/types'
+import { azioni, useArchivio } from '../../api/mock/store'
+import { usePermesso } from '../../lib/sessione'
+import { Logo } from '../../components/marchio'
 import { useAvviso } from '../../components/avvisi'
 import { Avatar, Campo, CampoTesto, Interruttore, Pillola, Pulsante, Puntino, Scheda, Segmenti, Selezione, Suggerimento } from '../../components/ui'
 import { useTema, useTestoGrande } from '../../lib/tema'
@@ -49,14 +58,20 @@ const SEZIONI: { id: string; nome: string; icona: ReactNode; gruppo: string }[] 
   { id: 'campi', nome: 'Campi personalizzati', icona: <SlidersHorizontal />, gruppo: 'Lavorazioni' },
   { id: 'agenda', nome: 'Agenda e orari', icona: <CalendarClock />, gruppo: 'Organizzazione' },
   { id: 'dashboard', nome: 'Pagina Oggi', icona: <LayoutDashboard />, gruppo: 'Organizzazione' },
-  { id: 'backup', nome: 'Backup e ripristino', icona: <HardDrive />, gruppo: 'Dati e sicurezza' },
+  { id: 'backup', nome: 'Copie di sicurezza', icona: <HardDrive />, gruppo: 'Dati e sicurezza' },
   { id: 'privacy', nome: 'Privacy', icona: <Shield />, gruppo: 'Dati e sicurezza' },
   { id: 'dati', nome: 'Posizione dei dati', icona: <Database />, gruppo: 'Dati e sicurezza' },
 ]
 
+/** Sezioni aperte a tutti i profili: le altre richiedono il permesso "Impostazioni". */
+const SEZIONI_LIBERE = ['aspetto']
+
 export function Impostazioni() {
-  const { sezione = 'stati' } = useParams()
-  const gruppi = [...new Set(SEZIONI.map((x) => x.gruppo))]
+  const completo = usePermesso('impostazioni')
+  const visibili = completo ? SEZIONI : SEZIONI.filter((x) => SEZIONI_LIBERE.includes(x.id))
+  const { sezione: richiesta } = useParams()
+  const sezione = richiesta && visibili.some((x) => x.id === richiesta) ? richiesta : visibili[0].id
+  const gruppi = [...new Set(visibili.map((x) => x.gruppo))]
   return (
     <div className="mx-auto flex max-w-[1180px] gap-8 px-6 py-6">
       <nav className="w-56 shrink-0" aria-label="Sezioni delle impostazioni">
@@ -64,14 +79,14 @@ export function Impostazioni() {
         {gruppi.map((g) => (
           <div key={g} className="mb-4">
             <p className="mb-1 px-2.5 text-[0.75rem] font-semibold tracking-wide text-fg-3 uppercase">{g}</p>
-            {SEZIONI.filter((x) => x.gruppo === g).map((x) => (
+            {visibili.filter((x) => x.gruppo === g).map((x) => (
               <NavLink
                 key={x.id}
                 to={`/impostazioni/${x.id}`}
                 className={({ isActive }) =>
                   cx(
                     'flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[0.9rem] font-medium [&_svg]:size-4',
-                    isActive || (x.id === 'stati' && sezione === 'stati') ? 'bg-surface text-fg shadow-sm ring-1 ring-line' : 'text-fg-2 hover:bg-surface-3 hover:text-fg',
+                    isActive || x.id === sezione ? 'bg-surface text-fg shadow-sm ring-1 ring-line' : 'text-fg-2 hover:bg-surface-3 hover:text-fg',
                   )
                 }
               >
@@ -83,6 +98,14 @@ export function Impostazioni() {
         ))}
       </nav>
       <div className="min-w-0 flex-1 pt-1">
+        {!completo && (
+          <div className="mb-5">
+            <Suggerimento tono="blue" icona={<Lock />}>
+              Con questo profilo puoi cambiare solo l'aspetto del programma. Le altre impostazioni sono riservate al titolare.
+            </Suggerimento>
+          </div>
+        )}
+        {sezione === 'laboratorio' && <SezioneLaboratorio />}
         {sezione === 'stati' && <SezioneStati />}
         {sezione === 'backup' && <SezioneBackup />}
         {sezione === 'aspetto' && <SezioneAspetto />}
@@ -91,7 +114,7 @@ export function Impostazioni() {
         {sezione === 'profili' && <SezioneProfili />}
         {sezione === 'privacy' && <SezionePrivacy />}
         {sezione === 'dati' && <SezioneDati />}
-        {['laboratorio', 'campi', 'dashboard'].includes(sezione) && <SezioneInArrivo nome={SEZIONI.find((x) => x.id === sezione)!.nome} />}
+        {['campi', 'dashboard'].includes(sezione) && <SezioneInArrivo nome={SEZIONI.find((x) => x.id === sezione)!.nome} />}
       </div>
     </div>
   )
@@ -255,22 +278,122 @@ function SezioneAspetto() {
 
 /* ------------------------------------------------------------------ Profili */
 
+const VOCI_PERMESSI: { chiave: keyof Permessi; nome: string; icona: ReactNode }[] = [
+  { chiave: 'prezzi', nome: 'Vede prezzi e importi', icona: <Euro /> },
+  { chiave: 'riepiloghi', nome: 'Riepiloghi e statistiche', icona: <BarChart3 /> },
+  { chiave: 'impostazioni', nome: 'Modifica le impostazioni', icona: <Settings /> },
+  { chiave: 'eliminazioni', nome: 'Elimina definitivamente', icona: <Trash2 /> },
+]
+
 function SezioneProfili() {
+  const avviso = useAvviso()
+  const permessi = useArchivio((s) => s.permessi)
+  const [blocco, setBlocco] = useState('15')
+  const ruoli: Ruolo[] = ['titolare', 'odontotecnico', 'segreteria']
   return (
     <>
-      <Titolo titolo="Profili" testo="Ogni modifica registra chi l'ha fatta. Il PIN è facoltativo: senza PIN il programma si apre direttamente." />
-      <Scheda corpo="p-0">
-        {utenti.map((u) => (
-          <div key={u.id} className="flex items-center gap-3 border-b border-line px-4 py-3 last:border-0">
-            <Avatar nome={u.nome} tono={u.tono} />
-            <div className="flex-1">
-              <p className="font-medium text-fg">{u.nome}</p>
-              <p className="text-[0.84rem] text-fg-3">{u.qualifica}</p>
+      <Titolo
+        titolo="Profili e accessi"
+        testo="Ognuno entra con il suo profilo e il suo PIN. Ogni modifica registra chi l'ha fatta, e ogni profilo vede solo ciò che gli serve."
+      />
+      <div className="flex flex-col gap-5">
+        <Scheda corpo="p-0">
+          {utenti.map((u) => (
+            <div key={u.id} className="flex items-center gap-3 border-b border-line px-4 py-3 last:border-0">
+              <Avatar nome={u.nome} tono={u.tono} />
+              <div className="min-w-0 flex-1">
+                <p className="font-medium text-fg">{u.nome}</p>
+                <p className="truncate text-[0.84rem] text-fg-3">{u.qualifica}</p>
+              </div>
+              <Pillola tono={u.tono} puntino={false}>{NOMI_RUOLO[u.ruolo]}</Pillola>
+              <Pulsante taglia="sm" icona={<Lock />} onClick={() => avviso({ tipo: 'info', testo: 'Nel prototipo il PIN di tutti i profili è 1234' })}>Cambia PIN</Pulsante>
             </div>
-            <Pulsante taglia="sm" icona={<Lock />}>Imposta PIN</Pulsante>
+          ))}
+          <div className="border-t border-line p-3">
+            <Pulsante taglia="sm" icona={<Plus />} onClick={() => avviso({ tipo: 'info', testo: 'Nel prototipo questa funzione non è ancora attiva' })}>Aggiungi profilo</Pulsante>
           </div>
-        ))}
-      </Scheda>
+        </Scheda>
+
+        <Scheda titolo="Cosa può fare ogni ruolo" sottotitolo="Le modifiche valgono subito: prova a entrare come Segreteria o Odontotecnico" corpo="p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full text-[0.9rem]">
+              <thead>
+                <tr className="border-b border-line text-[0.8rem] text-fg-3">
+                  <th className="px-4 py-2.5 text-left font-medium">Permesso</th>
+                  {ruoli.map((r) => <th key={r} className="px-4 py-2.5 text-center font-medium">{NOMI_RUOLO[r]}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {VOCI_PERMESSI.map((v) => (
+                  <tr key={v.chiave} className="border-b border-line last:border-0">
+                    <td className="px-4 py-3">
+                      <span className="flex items-center gap-2.5 text-fg [&_svg]:size-4"><span className="text-fg-3">{v.icona}</span>{v.nome}</span>
+                    </td>
+                    {ruoli.map((r) => (
+                      <td key={r} className="px-4 py-3 text-center">
+                        <span className="inline-flex">
+                          {r === 'titolare' ? (
+                            <span className="inline-flex items-center gap-1 text-[0.82rem] font-medium text-fg-3"><CheckCircle2 className="size-4 text-accent" />Sempre</span>
+                          ) : (
+                            <Interruttore attivo={permessi[r][v.chiave]} onCambia={(x) => azioni.impostaPermesso(r, v.chiave, x)} etichetta={`${NOMI_RUOLO[r]}: ${v.nome}`} />
+                          )}
+                        </span>
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Scheda>
+
+        <Scheda titolo="Blocco automatico" icona={<Timer />}>
+          <Campo etichetta="Se nessuno usa il programma, bloccalo dopo" aiuto="Per rientrare serve il PIN. Si può bloccare in ogni momento con Ctrl+L.">
+            <Selezione value={blocco} onChange={(e) => setBlocco(e.target.value)} className="w-56">
+              <option value="5">5 minuti</option>
+              <option value="15">15 minuti</option>
+              <option value="30">30 minuti</option>
+              <option value="0">Mai</option>
+            </Selezione>
+          </Campo>
+        </Scheda>
+      </div>
+    </>
+  )
+}
+
+/* ------------------------------------------------------------------ Laboratorio */
+
+function SezioneLaboratorio() {
+  return (
+    <>
+      <Titolo titolo="Dati del laboratorio" testo="Compaiono nella schermata di accesso, nel menu e sui cedolini di consegna." />
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
+        <Scheda>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Campo etichetta="Nome del laboratorio" className="sm:col-span-2"><CampoTesto defaultValue={laboratorio.nome} /></Campo>
+            <Campo etichetta="Indirizzo" className="sm:col-span-2"><CampoTesto placeholder="Via, numero civico, CAP, città" /></Campo>
+            <Campo etichetta="Telefono"><CampoTesto placeholder="Numero del laboratorio" /></Campo>
+            <Campo etichetta="Email"><CampoTesto placeholder="Indirizzo email" /></Campo>
+            <Campo etichetta="Partita IVA"><CampoTesto placeholder="11 cifre" /></Campo>
+            <Campo etichetta="Codice fiscale"><CampoTesto /></Campo>
+          </div>
+        </Scheda>
+        <Scheda titolo="Logo">
+          <div className="flex flex-col items-center gap-4 py-2 text-center">
+            <Logo className="size-24 drop-shadow-lg" />
+            <p className="text-[0.86rem] text-fg-3">Dente con la “C” di Christian, nei colori del laboratorio.</p>
+            <Pulsante taglia="sm" icona={<Upload />}>Usa un altro logo…</Pulsante>
+          </div>
+        </Scheda>
+        <Scheda titolo="Cedolino di consegna" icona={<Printer />} className="xl:col-span-2">
+          <div className="flex flex-col gap-4">
+            <label className="flex items-center gap-3"><Interruttore attivo onCambia={() => {}} etichetta="Prezzi sul cedolino" /><span className="text-fg">Mostra i prezzi sul cedolino</span></label>
+            <Campo etichetta="Formato"><Selezione defaultValue="a5" className="w-56"><option value="a5">A5 (mezzo foglio)</option><option value="a4">A4</option></Selezione></Campo>
+            <Campo etichetta="Testo in fondo al cedolino"><CampoTesto defaultValue="Grazie per la fiducia." /></Campo>
+          </div>
+        </Scheda>
+      </div>
     </>
   )
 }
@@ -279,8 +402,7 @@ function SezioneProfili() {
 
 function SezioneBackup() {
   const avviso = useAvviso()
-  const [esterna, setEsterna] = useState(true)
-  const [cifrati, setCifrati] = useState(false)
+  const [attive, setAttive] = useState(true)
   const recenti = [0, 1, 2, 3, 4].map((g) => {
     const d = new Date(oggi())
     d.setDate(d.getDate() - g)
@@ -288,47 +410,41 @@ function SezioneBackup() {
   })
   return (
     <>
-      <Titolo titolo="Backup e ripristino" testo="Il backup automatico parte all'apertura del programma se l'ultimo ha più di 24 ore, e prima di ogni aggiornamento. Ogni backup viene verificato subito dopo la creazione." />
+      <Titolo
+        titolo="Copie di sicurezza"
+        testo="Una copia automatica dei dati al giorno, salvata in una cartella di questo PC. Nessuna chiavetta, nessun servizio su Internet, nessun account: non bisogna fare niente."
+      />
       <div className="flex flex-col gap-5">
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="rounded-xl border border-green-200 bg-green-50/70 p-4 dark:border-green-400/25 dark:bg-green-400/[0.06]">
-            <p className="flex items-center gap-2 font-semibold text-green-800 dark:text-green-300"><CheckCircle2 className="size-5" />Ultimo backup: oggi alle 08:02</p>
-            <p className="mt-1 text-[0.88rem] text-green-900/80 dark:text-green-200/80">Verificato · 2,4 MB · database e allegati</p>
-          </div>
-          <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-400/25 dark:bg-amber-400/[0.06]">
-            <p className="flex items-center gap-2 font-semibold text-amber-900 dark:text-amber-300"><HardDrive className="size-5" />Copia esterna: 9 giorni fa</p>
-            <p className="mt-1 text-[0.88rem] text-amber-900/80 dark:text-amber-200/80">Collega la chiavetta “BACKUP-LAB” per aggiornarla</p>
-          </div>
+        <div className="rounded-xl border border-green-200 bg-green-50/70 p-4 dark:border-green-400/25 dark:bg-green-400/[0.06]">
+          <p className="flex items-center gap-2 font-semibold text-green-800 dark:text-green-300"><CheckCircle2 className="size-5" />Ultima copia: oggi alle 08:02</p>
+          <p className="mt-1 text-[0.88rem] text-green-900/80 dark:text-green-200/80">Verificata · 2,4 MB · database e allegati</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Pulsante variante="primario" icona={<Download />} onClick={() => avviso({ tipo: 'successo', testo: 'Backup creato e verificato (simulazione)' })}>Crea backup ora</Pulsante>
-          <Pulsante icona={<Upload />}>Ripristina da un backup…</Pulsante>
-          <Pulsante icona={<FolderOpen />}>Apri cartella dei backup</Pulsante>
-        </div>
-        <Scheda titolo="Copia esterna">
-          <div className="flex flex-col gap-4">
-            <label className="flex items-center gap-3"><Interruttore attivo={esterna} onCambia={setEsterna} etichetta="Copia esterna automatica" /><span className="text-fg">Copia automaticamente il backup quando la destinazione è collegata</span></label>
-            <Campo etichetta="Destinazione" aiuto="Una chiavetta o un disco USB, da tenere possibilmente fuori dal laboratorio.">
-              <div className="flex gap-2"><CampoTesto readOnly value="E:\BACKUP-LAB\Gestionale" className="max-w-md" /><Pulsante>Cambia…</Pulsante></div>
-            </Campo>
-            <Campo etichetta="Ricordami di fare la copia esterna dopo">
-              <Selezione defaultValue="7" className="w-48"><option value="3">3 giorni</option><option value="7">7 giorni</option><option value="14">14 giorni</option></Selezione>
-            </Campo>
-            <label className="flex items-start gap-3"><Interruttore attivo={cifrati} onCambia={setCifrati} etichetta="Cifra i backup esterni" /><span><span className="block text-fg">Proteggi i backup esterni con una password</span><span className="block text-[0.84rem] text-fg-3">Consigliato se la copia finisce in una cartella sincronizzata nel cloud. Senza la password il backup non si può recuperare.</span></span></label>
-          </div>
+        <Scheda>
+          <label className="flex items-start gap-3">
+            <Interruttore attivo={attive} onCambia={setAttive} etichetta="Copie automatiche" />
+            <span>
+              <span className="block text-fg">Fai una copia automatica ogni giorno e prima di ogni aggiornamento</span>
+              <span className="block text-[0.84rem] text-fg-3">Serve se un errore o un aggiornamento danneggia i dati: si torna alla copia del giorno prima. Occupa pochi megabyte.</span>
+            </span>
+          </label>
         </Scheda>
-        <Scheda titolo="Backup recenti" corpo="p-0">
+        <div className="flex flex-wrap gap-2">
+          <Pulsante icona={<Download />} onClick={() => avviso({ tipo: 'successo', testo: 'Copia creata e verificata (simulazione)' })}>Crea una copia ora</Pulsante>
+          <Pulsante icona={<Upload />}>Ripristina una copia…</Pulsante>
+          <Pulsante variante="fantasma" icona={<FolderOpen />}>Apri la cartella</Pulsante>
+        </div>
+        <Scheda titolo="Copie recenti" corpo="p-0">
           {recenti.map((d, i) => (
             <div key={i} className="flex items-center gap-3 border-b border-line px-4 py-2.5 text-[0.9rem] last:border-0">
               <CheckCircle2 className="size-4 text-green-600 dark:text-green-400" />
               <span className="flex-1 text-fg">{maiuscolaIniziale(dataConGiorno(d))} · 08:0{i}</span>
-              <span className="text-fg-3">{i === 2 ? 'Prima dell’aggiornamento' : 'Automatico'}</span>
+              <span className="text-fg-3">{i === 2 ? 'Prima dell’aggiornamento' : 'Automatica'}</span>
               <span className="tabular w-16 text-right text-fg-3">2,{4 - (i % 2)} MB</span>
             </div>
           ))}
         </Scheda>
         <Suggerimento tono="blue" icona={<Info />}>
-          Conservazione: ultimi 14 backup giornalieri, 8 settimanali e 12 mensili. I backup non vengono mai inviati su Internet.
+          Si tengono le copie degli ultimi 14 giorni; le più vecchie si cancellano da sole. Le copie restano su questo PC: se il disco si guasta, si perdono insieme ai dati.
         </Suggerimento>
       </div>
     </>

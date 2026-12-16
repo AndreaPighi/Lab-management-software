@@ -12,6 +12,7 @@ import { AreaTesto, Campo, CampoTesto, Pulsante, PulsanteIcona, Segmenti, Selezi
 import { aISO, eLavorativo, oggi, traGiorni } from '../../lib/dates'
 import { contiene, cx, prezzo } from '../../lib/format'
 import { SchemaArcata } from './SchemaArcata'
+import { usePermesso } from '../../lib/sessione'
 
 export interface Precompilazione {
   clienteId?: string
@@ -55,6 +56,7 @@ function traGiorniLavorativi(n: number) {
 }
 
 export function NuovaLavorazione({ aperto, dati, onChiudi }: { aperto: boolean; dati?: Precompilazione; onChiudi: () => void }) {
+  const vedePrezzi = usePermesso('prezzi')
   const s = useStato()
   const naviga = useNavigate()
   const avviso = useAvviso()
@@ -168,7 +170,7 @@ export function NuovaLavorazione({ aperto, dati, onChiudi }: { aperto: boolean; 
       piede={
         <>
           <span className="mr-auto text-[0.9rem] text-fg-2">
-            Totale <span className="tabular font-semibold text-fg">{prezzo(totale)}</span>
+            {vedePrezzi && <>Totale <span className="tabular font-semibold text-fg">{prezzo(totale)}</span></>}
           </span>
           <Pulsante onClick={onChiudi}>Annulla</Pulsante>
           <Pulsante variante="primario" onClick={salva}>
@@ -328,9 +330,11 @@ export function NuovaLavorazione({ aperto, dati, onChiudi }: { aperto: boolean; 
                   <Campo etichetta="Colore" htmlFor={`nl-col-${v.chiave}`}>
                     <CampoTesto id={`nl-col-${v.chiave}`} list="colori-vita" value={v.colore} placeholder="es. A2" onChange={(e) => aggiornaVoce(v.chiave, { colore: e.target.value })} />
                   </Campo>
-                  <Campo etichetta="Prezzo (€)" htmlFor={`nl-prezzo-${v.chiave}`}>
-                    <CampoTesto id={`nl-prezzo-${v.chiave}`} inputMode="decimal" value={v.prezzo} placeholder="0,00" onChange={(e) => aggiornaVoce(v.chiave, { prezzo: e.target.value })} className="tabular" />
-                  </Campo>
+                  {vedePrezzi && (
+                    <Campo etichetta="Prezzo (€)" htmlFor={`nl-prezzo-${v.chiave}`}>
+                      <CampoTesto id={`nl-prezzo-${v.chiave}`} inputMode="decimal" value={v.prezzo} placeholder="0,00" onChange={(e) => aggiornaVoce(v.chiave, { prezzo: e.target.value })} className="tabular" />
+                    </Campo>
+                  )}
                 </div>
               </div>
             ))}
