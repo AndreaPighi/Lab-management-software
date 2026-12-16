@@ -11,10 +11,25 @@ Funziona completamente in locale: nessun abbonamento, nessun servizio cloud obbl
 |---|---|---|
 | Analisi dei requisiti | Domande e risposte sul funzionamento del laboratorio | Completata (primo giro) |
 | Fase 1 – Analisi e progettazione | [`docs/01-analisi-e-progettazione.md`](docs/01-analisi-e-progettazione.md) | In revisione |
-| Fase 2 – Progettazione dell'interfaccia | Prototipo navigabile delle schermate principali | In corso |
+| Fase 2 – Progettazione dell'interfaccia | [`docs/02-interfaccia.md`](docs/02-interfaccia.md) e prototipo [`docs/prototipo/index.html`](docs/prototipo/index.html) | In revisione |
 | Fase 3 – Sviluppo | Moduli sviluppati e verificati uno alla volta | Da iniziare |
 | Fase 4 – Test e controllo qualità | | Da iniziare |
 | Fase 5 – Consegna | Installer `.exe`, versione portatile, manuali | Da iniziare |
+
+## Provare il prototipo
+
+Apri `docs/prototipo/index.html` con un doppio clic: si apre nel browser e funziona senza internet.
+I dati sono inventati e le modifiche non vengono salvate. Dettagli in [`docs/02-interfaccia.md`](docs/02-interfaccia.md).
+
+## Sviluppo
+
+Serve [Node.js](https://nodejs.org) 22 o successivo.
+
+```bash
+npm install
+npm run dev               # interfaccia in sviluppo su http://localhost:1420
+npm run build:prototipo   # rigenera docs/prototipo/index.html
+```
 
 ## Regola importante sui dati
 

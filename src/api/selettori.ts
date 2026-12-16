@@ -49,29 +49,15 @@ export function nomeContatto(c?: Contatto, breve = false) {
   return [c.titolo, c.nome, c.cognome].filter(Boolean).join(' ')
 }
 
-/** Ordine FDI da destra a sinistra del paziente: 18→11, 21→28, 48→41, 31→38. */
-const posizioneFdi = (n: number) => {
-  const q = Math.floor(n / 10)
-  const d = n % 10
-  return q === 1 || q === 4 ? q * 100 + (9 - d) : q * 100 + d
-}
-
-/** "14–16", "11, 21", "34–36" */
+/** "14–16", "11, 12, 21, 22", "34–36": per quadrante, in ordine numerico. */
 export function formattaElementi(elementi: number[]) {
   if (elementi.length === 0) return ''
-  const ordinati = [...elementi].sort((a, b) => {
-    const qa = Math.floor(a / 10)
-    const qb = Math.floor(b / 10)
-    const arcA = qa <= 2 ? 0 : 1
-    const arcB = qb <= 2 ? 0 : 1
-    if (arcA !== arcB) return arcA - arcB
-    return posizioneFdi(a) - posizioneFdi(b)
-  })
+  const ordinati = [...elementi].sort((a, b) => a - b)
   const gruppi: number[][] = []
   for (const n of ordinati) {
     const g = gruppi[gruppi.length - 1]
     const ultimo = g?.[g.length - 1]
-    if (ultimo !== undefined && Math.floor(ultimo / 10) === Math.floor(n / 10) && Math.abs(ultimo - n) === 1) g.push(n)
+    if (ultimo !== undefined && Math.floor(ultimo / 10) === Math.floor(n / 10) && n - ultimo === 1) g.push(n)
     else gruppi.push([n])
   }
   return gruppi.map((g) => (g.length > 2 ? `${g[0]}–${g[g.length - 1]}` : g.join(', '))).join(', ')

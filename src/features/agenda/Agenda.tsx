@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import FullCalendar from '@fullcalendar/react'
 import dayGridPlugin from '@fullcalendar/daygrid'
@@ -125,7 +125,7 @@ export function Agenda() {
     }
   }
 
-  const LIVELLI: { id: Livello; nome: string; campione: React.ReactNode }[] = [
+  const LIVELLI: { id: Livello; nome: string; campione: ReactNode }[] = [
     { id: 'impegni', nome: 'Appuntamenti', campione: <span className="size-3 rounded-[3px] bg-blue-200 dark:bg-blue-500/40" /> },
     { id: 'scadenze', nome: 'Consegne', campione: <Flag className="size-3.5 text-red-600 dark:text-red-400" /> },
     { id: 'giro', nome: 'Ritiri e tappe', campione: <ArrowDown className="size-3.5 text-orange-600 dark:text-orange-400" /> },
@@ -270,7 +270,7 @@ function ContenutoEvento({ arg }: { arg: EventContentArg }) {
         )}
       >
         {tappa ? <ArrowDown className="mt-[2px] size-3 shrink-0" aria-hidden="true" /> : <ListChecks className="mt-[2px] size-3 shrink-0" aria-hidden="true" />}
-        {orario && <span className="tabular shrink-0">{orario}</span>}
+        {orario && arg.view.type === 'dayGridMonth' && <span className="tabular shrink-0">{orario}</span>}
         <span className="truncate">{arg.event.title}</span>
       </div>
     )

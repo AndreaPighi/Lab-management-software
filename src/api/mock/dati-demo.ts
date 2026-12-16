@@ -5,7 +5,7 @@
  * Non vengono mai scritti nel database reale.
  */
 import { addDays, format, setHours, setMinutes } from 'date-fns'
-import { oggi, traGiorni } from '../../lib/dates'
+import { aISO, eLavorativo, oggi, traGiorni } from '../../lib/dates'
 import type {
   Attivita,
   CategoriaLavorazione,
@@ -282,6 +282,13 @@ export const pazienti: Paziente[] = [
 
 /* ------------------------------------------------------------------ */
 
+/** n giorni da oggi, spostato al primo giorno lavorativo (le consegne non cadono nel fine settimana). */
+const lavorativo = (n: number) => {
+  let d = addDays(oggi(), n)
+  while (!eLavorativo(d)) d = addDays(d, n < 0 ? -1 : 1)
+  return aISO(d)
+}
+
 let contatoreVoci = 0
 const voce = (
   tipologiaId: string,
@@ -342,7 +349,7 @@ const bozze: Bozza[] = [
     descrizione: 'Scheletrato inferiore, affidato al laboratorio esterno.',
     materiale: [['Modello', true], ['Impronta', false]],
     passaggi: [[-6, 's-esterno', 'Inviato al Laboratorio Esterno Alfa']],
-    extra: { esterno: { laboratorio: 'Laboratorio Esterno Alfa', inviataIl: traGiorni(-6), rientroPrevisto: traGiorni(2) } },
+    extra: { esterno: { laboratorio: 'Laboratorio Esterno Alfa', inviataIl: traGiorni(-6), rientroPrevisto: lavorativo(2) } },
   },
   { n: 146, cliente: 'c-aurora', dentista: 'k-marchetti', paziente: 'pz-06', eta: 52, ricevuta: -10, consegna: 0, ora: '12:00', stato: 's-pronta', voci: [voce('tp-corona', [26], 'Zirconia', 'A2', 280)], materiale: [['Modello', true], ['Registrazione occlusale', false]], passaggi: [[-9, 's-lavorazione'], [-1, 's-pronta']] },
   { n: 158, cliente: 'c-galilei', dentista: 'k-villa', paziente: 'pz-07', eta: 61, ricevuta: -1, consegna: 0, ora: '17:00', stato: 's-lavorazione', priorita: 'p-urgente', voci: [voce('tp-riparazione', [], 'Resina', undefined, 70, { arcata: 'superiore', quantita: 1 }), voce('tp-ribasatura', [], 'Resina', undefined, 50, { arcata: 'superiore', quantita: 1 })], descrizione: 'Riparazione e ribasatura della protesi totale superiore. Il paziente è senza protesi: urgente.', materiale: [['Protesi esistente', true]], passaggi: [[-1, 's-lavorazione']] },
@@ -400,8 +407,8 @@ function daBozza(b: Bozza): Lavorazione {
     prescrittoreId: b.dentista || undefined,
     pazienteId: b.paziente,
     etaPaziente: b.eta,
-    ricevutaIl: traGiorni(b.ricevuta),
-    consegnaIl: traGiorni(b.consegna),
+    ricevutaIl: b.ricevuta === 0 ? traGiorni(0) : lavorativo(b.ricevuta),
+    consegnaIl: b.consegna === 0 ? traGiorni(0) : lavorativo(b.consegna),
     consegnaOra: b.ora,
     statoId: b.stato,
     prioritaId: b.priorita ?? 'p-normale',
@@ -444,14 +451,14 @@ export const impegni: Impegno[] = [
 export const attivita: Attivita[] = [
   { id: 'a-1', tipoId: 'ta-ritiro', titolo: 'Ritiro rientro prova 0148', scadenza: traGiorni(0), ora: '11:00', clienteId: 'c-lumen', contattoId: 'k-galli', lavorazioneId: 'j-148', prioritaId: 'p-normale', stato: 'da_fare', ordineGiro: 1 },
   { id: 'a-2', tipoId: 'ta-ritiro', titolo: 'Ritiro nuovo lavoro', scadenza: traGiorni(0), ora: '16:00', clienteId: 'c-riva', contattoId: 'k-neri', prioritaId: 'p-normale', stato: 'da_fare', ordineGiro: 3, note: 'Ha chiamato stamattina: corona su impianto.' },
-  { id: 'a-3', tipoId: 'ta-ritiro', titolo: 'Ritiro nuovo lavoro', scadenza: traGiorni(1), clienteId: 'c-pontevecchio', contattoId: 'k-testa', prioritaId: 'p-normale', stato: 'da_fare', ordineGiro: 2 },
+  { id: 'a-3', tipoId: 'ta-ritiro', titolo: 'Ritiro nuovo lavoro', scadenza: lavorativo(1), clienteId: 'c-pontevecchio', contattoId: 'k-testa', prioritaId: 'p-normale', stato: 'da_fare', ordineGiro: 2 },
   { id: 'a-4', tipoId: 'ta-ritiro', titolo: 'Ritiro nuovo lavoro', scadenza: traGiorni(0), ora: '09:00', clienteId: 'c-aurora', contattoId: 'k-marchetti', prioritaId: 'p-normale', stato: 'completata', completataIl: istante(0, 8, 40), registrata: false, ordineGiro: 0 },
-  { id: 'a-5', tipoId: 'ta-tappa', titolo: 'Ritirare lo scheletrato dal laboratorio esterno', scadenza: traGiorni(2), clienteId: 'c-lumen', lavorazioneId: 'j-145', prioritaId: 'p-normale', stato: 'da_fare', ordineGiro: 1 },
+  { id: 'a-5', tipoId: 'ta-tappa', titolo: 'Ritirare lo scheletrato dal laboratorio esterno', scadenza: lavorativo(2), clienteId: 'c-lumen', lavorazioneId: 'j-145', prioritaId: 'p-normale', stato: 'da_fare', ordineGiro: 1 },
   { id: 'a-6', tipoId: 'ta-sollecito', titolo: 'Sollecitare conferma del colore', scadenza: traGiorni(0), clienteId: 'c-riva', contattoId: 'k-neri', lavorazioneId: 'j-149', prioritaId: 'p-alta', stato: 'da_fare' },
   { id: 'a-7', tipoId: 'ta-ordine', titolo: 'Ordinare componenti implantari per 0151', scadenza: traGiorni(-1), clienteId: 'c-aurora', lavorazioneId: 'j-151', prioritaId: 'p-alta', stato: 'da_fare' },
-  { id: 'a-8', tipoId: 'ta-chiamata', titolo: 'Chiamare la segreteria per gli orari di Natale', scadenza: traGiorni(1), clienteId: 'c-lumen', contattoId: 'k-marta', prioritaId: 'p-normale', stato: 'da_fare' },
-  { id: 'a-9', tipoId: 'ta-ordine', titolo: 'Ordinare dischi di zirconia', scadenza: traGiorni(3), prioritaId: 'p-normale', stato: 'da_fare' },
-  { id: 'a-10', tipoId: 'ta-controllo', titolo: 'Verificare rientro scheletrato dal laboratorio esterno', scadenza: traGiorni(2), clienteId: 'c-lumen', lavorazioneId: 'j-145', prioritaId: 'p-normale', stato: 'da_fare' },
+  { id: 'a-8', tipoId: 'ta-chiamata', titolo: 'Chiamare la segreteria per gli orari di Natale', scadenza: lavorativo(1), clienteId: 'c-lumen', contattoId: 'k-marta', prioritaId: 'p-normale', stato: 'da_fare' },
+  { id: 'a-9', tipoId: 'ta-ordine', titolo: 'Ordinare dischi di zirconia', scadenza: lavorativo(3), prioritaId: 'p-normale', stato: 'da_fare' },
+  { id: 'a-10', tipoId: 'ta-controllo', titolo: 'Verificare rientro scheletrato dal laboratorio esterno', scadenza: lavorativo(2), clienteId: 'c-lumen', lavorazioneId: 'j-145', prioritaId: 'p-normale', stato: 'da_fare' },
   { id: 'a-11', tipoId: 'ta-chiamata', titolo: 'Chiamare il Dott. Testa per conferma colore', scadenza: traGiorni(-1), clienteId: 'c-pontevecchio', contattoId: 'k-testa', prioritaId: 'p-normale', stato: 'completata', completataIl: istante(-1, 11) },
   { id: 'a-12', tipoId: 'ta-altro', titolo: 'Aggiornare il listino prezzi per il nuovo anno', prioritaId: 'p-normale', stato: 'da_fare' },
 ]

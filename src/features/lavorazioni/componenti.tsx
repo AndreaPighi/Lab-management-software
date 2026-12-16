@@ -28,7 +28,7 @@ export function PillolaStato({ statoId }: { statoId: string }) {
 
 export function IconaPriorita({ prioritaId, conTesto = false }: { prioritaId: string; conTesto?: boolean }) {
   const p = prioritaPerId(prioritaId)
-  if (p.livello <= 1) return conTesto ? <span className="text-[0.86rem] text-fg-3">Normale</span> : null
+  if (p.livello <= 1) return null
   const urgente = p.livello >= 3
   return (
     <span

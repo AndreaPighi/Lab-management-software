@@ -28,6 +28,16 @@ export function Dialogo({
       <D.Portal>
         <D.Overlay className="anim-dissolvenza fixed inset-0 z-40 bg-black/35 backdrop-blur-[2px] dark:bg-black/60" />
         <D.Content
+          onOpenAutoFocus={(e) => {
+            // Il cursore va nel primo campo da compilare, non sul pulsante di chiusura.
+            const campo = (e.currentTarget as HTMLElement).querySelector<HTMLElement>(
+              '[data-corpo] :is(input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled]))',
+            )
+            if (campo) {
+              e.preventDefault()
+              campo.focus()
+            }
+          }}
           className={cx(
             'anim-comparsa fixed top-1/2 left-1/2 z-50 flex max-h-[min(92vh,900px)] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-line bg-surface shadow-pop focus:outline-none',
             larghezza,
@@ -49,7 +59,7 @@ export function Dialogo({
               <X className="size-[18px]" />
             </D.Close>
           </header>
-          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
+          <div data-corpo className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
           {piede && <footer className="flex items-center justify-end gap-2 border-t border-line px-5 py-3">{piede}</footer>}
         </D.Content>
       </D.Portal>

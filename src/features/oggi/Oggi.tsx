@@ -266,7 +266,12 @@ function RiquadroScadenze({ s, d }: { s: Stato; d: Dati }) {
       {prossime.length === 0 && d.ritardo.length === 0 ? (
         <Vuoto titolo="Nessuna scadenza vicina" />
       ) : (
-        prossime.map((l) => <RigaLavorazione key={l.id} s={s} l={l} />)
+        prossime.slice(0, 6).map((l) => <RigaLavorazione key={l.id} s={s} l={l} />)
+      )}
+      {prossime.length > 6 && (
+        <Link to="/lavorazioni?vista=settimana" className="block px-2.5 py-2 text-[0.86rem] font-medium text-accent-soft-fg hover:underline">
+          Altre {prossime.length - 6} in scadenza
+        </Link>
       )}
     </Scheda>
   )

@@ -1,5 +1,5 @@
 import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
-import { Check } from 'lucide-react'
+import { Check, ChevronDown } from 'lucide-react'
 import { cx } from '../lib/format'
 import type { Tono } from '../api/types'
 import { pillola, punto } from './toni'
@@ -174,39 +174,40 @@ export function IntestazionePagina({
 
 /* ------------------------------------------------------------------ Moduli */
 
+/** Larghezza piena, a meno che non venga indicata una larghezza esplicita (w-…). */
+const larghezza = (className?: string) => (/(^|\s)w-/.test(className ?? '') ? '' : 'w-full')
+
 const baseCampo =
-  'w-full rounded-lg border border-line-strong bg-surface px-3 text-[0.93rem] text-fg placeholder:text-fg-3 transition-colors hover:border-fg-3 focus:border-accent focus:ring-2 focus:ring-[var(--ring)] focus:outline-none disabled:opacity-60'
+  'rounded-lg border border-line-strong bg-surface px-3 text-[0.93rem] text-fg placeholder:text-fg-3 transition-colors hover:border-fg-3 focus:border-accent focus:ring-2 focus:ring-[var(--ring)] focus:outline-none disabled:opacity-60'
 
 export const CampoTesto = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function CampoTesto(
   { className, ...resto },
   ref,
 ) {
-  return <input ref={ref} className={cx(baseCampo, 'h-9', className)} {...resto} />
+  return <input ref={ref} className={cx(baseCampo, larghezza(className), 'h-9', className)} {...resto} />
 })
 
 export const AreaTesto = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function AreaTesto(
   { className, ...resto },
   ref,
 ) {
-  return <textarea ref={ref} className={cx(baseCampo, 'min-h-20 py-2 leading-relaxed', className)} {...resto} />
+  return <textarea ref={ref} className={cx(baseCampo, larghezza(className), 'min-h-20 py-2 leading-relaxed', className)} {...resto} />
 })
 
 export const Selezione = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Selezione(
   { className, children, ...resto },
   ref,
 ) {
+  // La freccia è un'icona sovrapposta: il menu resta un <select> nativo, accessibile da tastiera.
+  const larghezzaEsterna = className?.split(/\s+/).filter((c) => /^(w-|max-w-|min-w-)/.test(c)).join(' ')
+  const interne = className?.split(/\s+/).filter((c) => !/^(w-|max-w-|min-w-)/.test(c)).join(' ')
   return (
-    <select
-      ref={ref}
-      className={cx(
-        baseCampo,
-        "h-9 appearance-none bg-[length:16px] bg-[right_10px_center] bg-no-repeat pr-9 bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23687180%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22><path d=%22m6 9 6 6 6-6%22/></svg>')]",
-        className,
-      )}
-      {...resto}
-    >
-      {children}
-    </select>
+    <span className={cx('relative inline-flex', larghezzaEsterna || 'w-full')}>
+      <select ref={ref} className={cx(baseCampo, 'h-9 w-full appearance-none pr-9', interne)} {...resto}>
+        {children}
+      </select>
+      <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-fg-3" aria-hidden="true" />
+    </span>
   )
 })
 

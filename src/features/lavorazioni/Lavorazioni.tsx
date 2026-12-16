@@ -29,7 +29,7 @@ import {
 import type { Lavorazione } from '../../api/types'
 import { useAvviso } from '../../components/avvisi'
 import { CampoTesto, IntestazionePagina, Pulsante, Puntino, Segmenti, Selezione, Vuoto } from '../../components/ui'
-import { dataBreve, oggi } from '../../lib/dates'
+import { dataCompatta, oggi } from '../../lib/dates'
 import { contiene, cx, prezzo } from '../../lib/format'
 import { useCreazione } from '../layout/creazione'
 import { ChipScadenza, IconaPriorita, PillolaStato } from './componenti'
@@ -157,14 +157,14 @@ export function Lavorazioni() {
         <div className="flex-1" />
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-fg-3" aria-hidden="true" />
-          <CampoTesto value={testo} onChange={(e) => setTesto(e.target.value)} placeholder="Filtra per codice, paziente, studio…" className="w-64 pl-8" aria-label="Filtra lavorazioni" />
+          <CampoTesto value={testo} onChange={(e) => setTesto(e.target.value)} placeholder="Filtra per codice, paziente, studio…" className="w-60 pl-8" aria-label="Filtra lavorazioni" />
         </div>
-        <Selezione value={clienteId} onChange={(e) => setClienteId(e.target.value)} className="w-56" aria-label="Filtra per cliente">
+        <Selezione value={clienteId} onChange={(e) => setClienteId(e.target.value)} className="w-52" aria-label="Filtra per cliente">
           <option value="">Tutti i clienti</option>
           {s.clienti.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
         </Selezione>
         {vista === 'elenco' && (
-          <Selezione value={statoFiltro} onChange={(e) => imposta('stato', e.target.value)} className="w-48" aria-label="Filtra per stato">
+          <Selezione value={statoFiltro} onChange={(e) => imposta('stato', e.target.value)} className="w-44" aria-label="Filtra per stato">
             <option value="">Tutti gli stati</option>
             {stati.map((st) => <option key={st.id} value={st.id}>{st.nome}</option>)}
           </Selezione>
@@ -254,7 +254,7 @@ function TabellaLavorazioni({ s, righe, ordine, onOrdina }: { s: Stato; righe: L
                   <Link to={`/lavorazioni/${l.id}`} onClick={(e) => e.stopPropagation()} className="tabular font-semibold text-fg hover:text-accent-soft-fg">
                     {l.codice}
                   </Link>
-                  <p className="tabular text-[0.78rem] text-fg-3">ric. {dataBreve(l.ricevutaIl)}</p>
+                  <p className="tabular text-[0.78rem] whitespace-nowrap text-fg-3">ricevuta {dataCompatta(l.ricevutaIl)}</p>
                 </td>
                 <td className="px-3 py-2.5">
                   <span className="flex items-center gap-1.5 font-medium text-fg">
@@ -327,7 +327,7 @@ function ColonnaLavagna({ statoId, s, lavorazioni }: { statoId: string; s: Stato
       ref={setNodeRef}
       aria-label={st.nome}
       className={cx(
-        'flex w-[272px] shrink-0 flex-col rounded-xl border bg-surface-2/70 transition-colors',
+        'flex w-[250px] shrink-0 flex-col rounded-xl border bg-surface-2/70 transition-colors',
         isOver ? 'border-accent bg-accent-soft/60' : 'border-line',
       )}
     >

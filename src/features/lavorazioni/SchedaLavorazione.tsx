@@ -35,7 +35,6 @@ import {
   faseDi,
   lavorazioneDi,
   nomeContatto,
-  nomePaziente,
   riassuntoLavorazione,
   statoPerId,
   tipoAttivitaPerId,
@@ -47,8 +46,8 @@ import type { Comunicazione, Lavorazione } from '../../api/types'
 import { useAvviso } from '../../components/avvisi'
 import { Dialogo, Menu, SeparatoreMenu, TitoloMenu, VoceMenu } from '../../components/dialogo'
 import { AreaTesto, Campo, CampoTesto, Pulsante, Puntino, Scheda, Segmenti, Selezione, Spunta, Suggerimento, Vuoto } from '../../components/ui'
-import { dataBreve, dataEstesa, descriviScadenza, fmt, maiuscolaIniziale, traGiorni } from '../../lib/dates'
-import { cx, prezzo } from '../../lib/format'
+import { dataBreve, dataEstesa, descriviScadenza, fmt, giorniLavorativiA, maiuscolaIniziale, traGiorni } from '../../lib/dates'
+import { cx, plurale, prezzo } from '../../lib/format'
 import { useCreazione } from '../layout/creazione'
 import { ChipScadenza, IconaPriorita, PillolaStato } from './componenti'
 import { SchemaArcata } from './SchemaArcata'
@@ -370,7 +369,11 @@ function Consegna({ l, onSposta }: { l: Lavorazione; onSposta: () => void }) {
         <>
           <p className="text-[1.25rem] font-semibold text-fg">{maiuscolaIniziale(dataEstesa(l.consegnaIl).replace(/ \d{4}$/, ''))}</p>
           <p className="mb-2.5 text-[0.88rem] text-fg-3">{l.consegnaOra ? `entro le ${l.consegnaOra}` : 'in giornata'} · ricevuta il {dataBreve(l.ricevutaIl)}</p>
-          <ChipScadenza l={l} />
+          {sc.tono === 'normale' ? (
+            <p className="text-[0.88rem] text-fg-2">{plurale(giorniLavorativiA(l.consegnaIl), 'giorno lavorativo', 'giorni lavorativi')} da oggi</p>
+          ) : (
+            <ChipScadenza l={l} />
+          )}
         </>
       )}
     </section>

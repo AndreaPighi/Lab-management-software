@@ -117,7 +117,11 @@ export function descriviScadenza(
     const n = Math.abs(giorni)
     return { testo: `In ritardo di ${n} ${n === 1 ? 'giorno' : 'giorni'}`, tono: 'ritardo', giorni }
   }
-  if (giorni === 0) return { testo: `Oggi${conOra}`, tono: 'oggi', giorni }
+  if (giorni === 0) {
+    const adesso = new Date()
+    if (orario && format(adesso, 'HH:mm') > orario) return { testo: `Scaduta oggi alle ${orario}`, tono: 'ritardo', giorni }
+    return { testo: `Oggi${conOra}`, tono: 'oggi', giorni }
+  }
   if (giorni === 1) return { testo: `Domani${conOra}`, tono: 'vicina', giorni }
   const preavviso = opzioni.preavvisoGiorni ?? 2
   const tono: ToneScadenza = giorniLavorativiA(data) <= preavviso ? 'vicina' : 'normale'
