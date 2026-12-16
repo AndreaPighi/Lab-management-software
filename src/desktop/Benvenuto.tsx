@@ -14,7 +14,7 @@ import { quandoCopia } from './formati'
 /** Le tappe del programma (docs §12): cosa c'è già e cosa arriva. */
 const TAPPE = [
   { nome: 'Accesso, profili, impostazioni e copie di sicurezza', pronta: true },
-  { nome: 'Clienti: studi, dentisti e pazienti', pronta: false },
+  { nome: 'Clienti: studi, dentisti e pazienti', pronta: true },
   { nome: 'Lavorazioni, schema dell’arcata e cedolino', pronta: false },
   { nome: 'Agenda, giro delle consegne e attività', pronta: false },
   { nome: 'Pagina Oggi, ricerca e riepiloghi', pronta: false },

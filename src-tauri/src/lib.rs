@@ -30,7 +30,12 @@ pub fn run() {
         // Collegamenti aperti dall'utente (WhatsApp, email, mappe) nel programma predefinito di Windows.
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            let cartella = app.path().local_data_dir()?.join(CARTELLA_DATI);
+            // Solo in sviluppo: GESTIONALE_CARTELLA_PROVA sceglie un'altra cartella per le prove automatiche.
+            let nome = match std::env::var("GESTIONALE_CARTELLA_PROVA") {
+                Ok(prova) if cfg!(debug_assertions) && !prova.is_empty() => prova,
+                _ => CARTELLA_DATI.to_string(),
+            };
+            let cartella = app.path().local_data_dir()?.join(nome);
             std::fs::create_dir_all(cartella.join("log"))?;
 
             // Registro tecnico degli errori: senza dati dei pazienti, file piccolo che si rinnova da solo.

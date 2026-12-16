@@ -11,6 +11,8 @@ import { Impostazioni } from '../features/impostazioni/Impostazioni'
 import { FornitoreCreazione } from '../features/layout/creazione'
 import { Struttura } from '../features/layout/Struttura'
 import { Benvenuto } from './Benvenuto'
+import { ElencoClienti } from './clienti/ElencoClienti'
+import { SchedaClienteDesktop } from './clienti/SchedaClienteDesktop'
 import { PrimoAvvio } from './PrimoAvvio'
 
 /**
@@ -66,6 +68,8 @@ export function AppDesktop() {
           <Routes>
             <Route element={<Struttura />}>
               <Route index element={<Benvenuto />} />
+              <Route path="clienti" element={<ElencoClienti />} />
+              <Route path="clienti/:id" element={<SchedaClienteDesktop />} />
               <Route path="impostazioni" element={<Impostazioni />} />
               <Route path="impostazioni/:sezione" element={<Impostazioni />} />
               <Route path="*" element={<Navigate to="/" replace />} />

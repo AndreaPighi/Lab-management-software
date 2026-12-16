@@ -1,4 +1,4 @@
-import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { cloneElement, forwardRef, Fragment, isValidElement, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
 import { cx } from '../lib/format'
 import type { Tono } from '../api/types'
@@ -231,13 +231,18 @@ export function Campo({
   className?: string
   htmlFor?: string
 }) {
+  // Collega l'etichetta al campo: un clic sull'etichetta porta il cursore nella casella
+  // e i lettori di schermo la annunciano.
+  const generato = useId()
+  const figlio = isValidElement<{ id?: string }>(children) && children.type !== Fragment ? children : null
+  const id = htmlFor ?? figlio?.props.id ?? (figlio ? generato : undefined)
   return (
     <div className={cx('flex flex-col gap-1.5', className)}>
-      <label htmlFor={htmlFor} className="text-[0.84rem] font-medium text-fg-2">
+      <label htmlFor={id} className="text-[0.84rem] font-medium text-fg-2">
         {etichetta}
         {obbligatorio && <span className="ml-0.5 text-danger" aria-hidden="true">*</span>}
       </label>
-      {children}
+      {figlio && !htmlFor && !figlio.props.id ? cloneElement(figlio, { id }) : children}
       {errore ? (
         <p className="text-[0.8rem] text-danger" role="alert">{errore}</p>
       ) : (

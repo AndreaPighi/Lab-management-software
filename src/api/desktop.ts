@@ -60,6 +60,99 @@ export interface DatiProfilo {
 
 export type PermessiRuoli = Record<Ruolo, Permessi>
 
+/* ------------------------------------------------------------------ Clienti */
+
+export type TipoCliente = 'studio' | 'privato'
+
+export interface ClienteApi {
+  id: Id
+  tipo: TipoCliente
+  nome: string
+  via: string
+  cap: string
+  citta: string
+  provincia: string
+  telefono: string
+  whatsapp: string
+  email: string
+  daRicordare: string
+  condizioni: string
+  note: string
+  etichette: string[]
+  archiviatoIl: string | null
+  creatoIl: string
+}
+
+export type DatiCliente = Omit<ClienteApi, 'id' | 'archiviatoIl' | 'creatoIl'>
+
+export interface ClienteInElenco {
+  id: Id
+  tipo: TipoCliente
+  nome: string
+  citta: string
+  provincia: string
+  telefono: string
+  etichette: string[]
+  archiviato: boolean
+  dentisti: string[]
+  pazienti: number
+}
+
+export interface ClienteSimile {
+  id: Id
+  nome: string
+  citta: string
+  archiviato: boolean
+}
+
+export type RuoloContatto = 'dentista' | 'segreteria' | 'amministrazione' | 'altro'
+
+export interface ContattoApi {
+  id: Id
+  clienteId: Id
+  ruolo: RuoloContatto
+  titolo: string
+  nome: string
+  cognome: string
+  telefono: string
+  whatsapp: string
+  email: string
+  note: string
+  attivo: boolean
+}
+
+export type DatiContatto = Omit<ContattoApi, 'id' | 'clienteId'>
+
+export interface PazienteApi {
+  id: Id
+  clienteId: Id
+  nome: string
+  cognome: string
+  sesso: 'M' | 'F' | null
+}
+
+export type DatiPaziente = Omit<PazienteApi, 'id' | 'clienteId'>
+
+export type Canale = 'telefono' | 'whatsapp' | 'email' | 'persona'
+
+export interface ComunicazioneApi {
+  id: Id
+  clienteId: Id
+  contattoId: Id | null
+  canale: Canale
+  /** Ora locale, es. 2026-12-16T10:30 */
+  quando: string
+  testo: string
+  autore: string | null
+}
+
+export interface SchedaClienteApi {
+  cliente: ClienteApi
+  contatti: ContattoApi[]
+  pazienti: PazienteApi[]
+  comunicazioni: ComunicazioneApi[]
+}
+
 /** Errore restituito dalla logica applicativa: il messaggio è già in italiano, pronto da mostrare. */
 export class ErroreApi extends Error {
   constructor(
@@ -109,4 +202,21 @@ export const api = {
   copie: () => chiama<{ cartella: string; copie: Copia[] }>('copie'),
   creaCopia: () => chiama<Copia>('crea_copia'),
   apriCartella: (quale: 'dati' | 'copie') => chiama<void>('apri_cartella', { quale }),
+
+  clienti: () => chiama<ClienteInElenco[]>('clienti'),
+  schedaCliente: (id: Id) => chiama<SchedaClienteApi>('scheda_cliente', { id }),
+  clientiSimili: (nome: string, escluso?: Id) => chiama<ClienteSimile[]>('clienti_simili', { nome, escluso: escluso ?? null }),
+  etichette: () => chiama<string[]>('etichette'),
+  salvaCliente: (id: Id | null, dati: DatiCliente) => chiama<ClienteApi>('salva_cliente', { id, dati }),
+  archiviaCliente: (id: Id, archiviato: boolean) => chiama<ClienteApi>('archivia_cliente', { id, archiviato }),
+  eliminaCliente: (id: Id, conferma: string) => chiama<void>('elimina_cliente', { id, conferma }),
+  salvaContatto: (id: Id | null, clienteId: Id, dati: DatiContatto) => chiama<ContattoApi>('salva_contatto', { id, clienteId, dati }),
+  eliminaContatto: (id: Id) => chiama<void>('elimina_contatto', { id }),
+  salvaPaziente: (id: Id | null, clienteId: Id, dati: DatiPaziente) => chiama<PazienteApi>('salva_paziente', { id, clienteId, dati }),
+  pazientiSimili: (clienteId: Id, nome: string, cognome: string, escluso?: Id) =>
+    chiama<PazienteApi[]>('pazienti_simili', { clienteId, nome, cognome, escluso: escluso ?? null }),
+  eliminaPaziente: (id: Id) => chiama<void>('elimina_paziente', { id }),
+  registraComunicazione: (clienteId: Id, dati: { contattoId: Id | null; canale: Canale; quando: string | null; testo: string }) =>
+    chiama<ComunicazioneApi>('registra_comunicazione', { clienteId, dati }),
+  eliminaComunicazione: (id: Id) => chiama<void>('elimina_comunicazione', { id }),
 }

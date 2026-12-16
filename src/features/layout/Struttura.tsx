@@ -52,7 +52,7 @@ function useConteggi() {
 }
 
 /** Nel programma desktop, le sezioni già costruite. Le altre si vedono nel menu ma non si aprono ancora. */
-const SEZIONI_PRONTE = ['/', '/impostazioni']
+const SEZIONI_PRONTE = ['/', '/clienti', '/impostazioni']
 
 function VoceNavigazione({
   a,
