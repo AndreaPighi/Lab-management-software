@@ -8,7 +8,10 @@ use crate::errore::{Errore, Risultato};
 
 /// Script numerati: la posizione nell'elenco è il numero di versione (1, 2, …).
 /// Non si modifica mai uno script già distribuito: si aggiunge il successivo.
-const MIGRAZIONI: &[&str] = &[include_str!("../migrations/0001_fondamenta.sql")];
+const MIGRAZIONI: &[&str] = &[
+    include_str!("../migrations/0001_fondamenta.sql"),
+    include_str!("../migrations/0002_clienti.sql"),
+];
 
 pub const VERSIONE_SCHEMA: i64 = MIGRAZIONI.len() as i64;
 
@@ -78,6 +81,26 @@ mod test {
         assert_eq!(versione(&conn).unwrap(), VERSIONE_SCHEMA);
         let n: i64 = conn.query_row("SELECT count(*) FROM role_permissions", [], |r| r.get(0)).unwrap();
         assert_eq!(n, 8);
+    }
+
+    /// Da ogni versione precedente si arriva all'ultima, senza perdere i dati già presenti.
+    #[test]
+    fn aggiornamento_da_ogni_versione_conserva_i_dati() {
+        for partenza in 1..VERSIONE_SCHEMA {
+            let mut conn = Connection::open_in_memory().unwrap();
+            conn.pragma_update(None, "foreign_keys", "ON").unwrap();
+            for (i, sql) in MIGRAZIONI.iter().take(partenza as usize).enumerate() {
+                let tx = conn.transaction().unwrap();
+                tx.execute_batch(sql).unwrap();
+                tx.pragma_update(None, "user_version", i as i64 + 1).unwrap();
+                tx.commit().unwrap();
+            }
+            conn.execute("INSERT INTO settings (key, value, updated_at) VALUES ('laboratorio', '{\"nome\":\"Prova\"}', 'x')", []).unwrap();
+            migra(&mut conn).unwrap();
+            assert_eq!(versione(&conn).unwrap(), VERSIONE_SCHEMA);
+            let valore: String = conn.query_row("SELECT value FROM settings WHERE key = 'laboratorio'", [], |r| r.get(0)).unwrap();
+            assert!(valore.contains("Prova"), "dati persi partendo dalla versione {partenza}");
+        }
     }
 
     #[test]

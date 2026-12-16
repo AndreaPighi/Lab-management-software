@@ -1,9 +1,12 @@
 //! Casi d'uso della logica applicativa: un file per area.
 
 pub mod accesso;
+pub mod clienti;
 pub mod copie;
 pub mod impostazioni;
+pub mod pazienti;
 pub mod registro;
+pub mod testo;
 
 use chrono::{SecondsFormat, Utc};
 

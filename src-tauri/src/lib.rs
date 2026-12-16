@@ -27,6 +27,8 @@ pub fn run() {
                 let _ = finestra.set_focus();
             }
         }))
+        // Collegamenti aperti dall'utente (WhatsApp, email, mappe) nel programma predefinito di Windows.
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let cartella = app.path().local_data_dir()?.join(CARTELLA_DATI);
             std::fs::create_dir_all(cartella.join("log"))?;
@@ -73,6 +75,20 @@ pub fn run() {
             commands::copie,
             commands::crea_copia,
             commands::apri_cartella,
+            commands::clienti::clienti,
+            commands::clienti::scheda_cliente,
+            commands::clienti::clienti_simili,
+            commands::clienti::etichette,
+            commands::clienti::salva_cliente,
+            commands::clienti::archivia_cliente,
+            commands::clienti::elimina_cliente,
+            commands::clienti::salva_contatto,
+            commands::clienti::elimina_contatto,
+            commands::clienti::salva_paziente,
+            commands::clienti::pazienti_simili,
+            commands::clienti::elimina_paziente,
+            commands::clienti::registra_comunicazione,
+            commands::clienti::elimina_comunicazione,
         ])
         .run(tauri::generate_context!())
         .expect("impossibile avviare il programma");

@@ -3,6 +3,8 @@
 //!
 //! Sono `async` così girano fuori dal thread della finestra: la finestra non si blocca mai.
 
+pub mod clienti;
+
 use chrono::{Local, Utc};
 use serde::{Deserialize, Serialize};
 use tauri::State;
