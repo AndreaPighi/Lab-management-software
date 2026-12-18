@@ -16,6 +16,8 @@ use tauri::State;
 use crate::errore::{Errore, Risultato};
 use crate::services::accesso::{self, DatiProfilo, Permesso, PermessiRuoli, Profilo, Ruolo, Sessione};
 use crate::services::copie::{self, Copia, TipoCopia};
+use crate::services::campi::{self, Campo, DatiCampo};
+use crate::services::privacy::{self, Privacy};
 use crate::services::configurazione::{self, Configurazione, DatiVoce, Elenco, VoceElenco};
 use crate::services::impostazioni::{self, Calendario, Laboratorio, Preferenze};
 use crate::stato::Stato;
@@ -208,6 +210,68 @@ pub async fn salva_preferenze(stato: State<'_, Stato>, dati: Preferenze) -> Risu
 pub async fn salva_calendario(stato: State<'_, Stato>, dati: Calendario) -> Risultato<Calendario> {
     let s = stato.sessione()?;
     stato.con_db(|conn| impostazioni::salva_calendario(conn, &dati, &s))
+}
+
+/* ------------------------------------------------------------------ Privacy */
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StatoPrivacy {
+    impostazioni: Privacy,
+    /// Pazienti che si anonimizzerebbero oggi con il periodo indicato (o con quello salvato).
+    da_anonimizzare: i64,
+}
+
+#[tauri::command]
+pub async fn privacy(stato: State<'_, Stato>, mesi: Option<u32>) -> Risultato<StatoPrivacy> {
+    let s = stato.sessione()?;
+    accesso::richiedi(&s, Permesso::Impostazioni)?;
+    stato.con_db(|conn| {
+        let impostazioni = privacy::privacy(conn)?;
+        let mesi = mesi.unwrap_or(impostazioni.dopo_mesi);
+        Ok(StatoPrivacy { da_anonimizzare: privacy::da_anonimizzare(conn, Local::now().date_naive(), mesi)?, impostazioni })
+    })
+}
+
+/// Salva la scelta; se l'anonimizzazione è attiva, la applica subito. Restituisce quanti pazienti ha cambiato.
+#[tauri::command]
+pub async fn salva_privacy(stato: State<'_, Stato>, dati: Privacy) -> Risultato<usize> {
+    let s = stato.sessione()?;
+    stato.con_db(|conn| {
+        privacy::salva_privacy(conn, &dati, &s)?;
+        if dati.anonimizza {
+            privacy::anonimizza(conn, Local::now().date_naive(), dati.dopo_mesi, Some(&s.utente.id))
+        } else {
+            Ok(0)
+        }
+    })
+}
+
+/* ------------------------------------------------------------------ Campi personalizzati */
+
+/// Le definizioni servono a tutti i profili, per compilare le lavorazioni e i clienti.
+#[tauri::command]
+pub async fn campi_personalizzati(stato: State<'_, Stato>) -> Risultato<Vec<Campo>> {
+    stato.sessione()?;
+    stato.con_db(campi::campi)
+}
+
+#[tauri::command]
+pub async fn salva_campo(stato: State<'_, Stato>, id: Option<String>, dati: DatiCampo) -> Risultato<Campo> {
+    let s = stato.sessione()?;
+    stato.con_db(|conn| campi::salva_campo(conn, id.as_deref(), &dati, &s))
+}
+
+#[tauri::command]
+pub async fn elimina_campo(stato: State<'_, Stato>, id: String) -> Risultato<()> {
+    let s = stato.sessione()?;
+    stato.con_db(|conn| campi::elimina_campo(conn, &id, &s))
+}
+
+#[tauri::command]
+pub async fn riordina_campi(stato: State<'_, Stato>, ids: Vec<String>) -> Risultato<()> {
+    let s = stato.sessione()?;
+    stato.con_db(|conn| campi::riordina_campi(conn, &ids, &s))
 }
 
 /* ------------------------------------------------------------------ Elenchi modificabili */

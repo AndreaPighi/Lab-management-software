@@ -11,6 +11,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
 
 use super::accesso::{Permesso, Sessione, richiedi};
+use super::campi::{self, Entita};
 use super::registro::registra;
 use super::lavorazioni;
 use super::testo::{self, normalizza, nomi_cliente_simili};
@@ -57,6 +58,8 @@ pub struct Cliente {
     pub etichette: Vec<String>,
     pub archiviato_il: Option<String>,
     pub creato_il: String,
+    /// Campi personalizzati: id del campo → valore.
+    pub campi: campi::Valori,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -75,6 +78,8 @@ pub struct DatiCliente {
     pub condizioni: String,
     pub note: String,
     pub etichette: Vec<String>,
+    /// Campi personalizzati da salvare (id → valore; vuoto = cancella).
+    pub campi: HashMap<String, String>,
 }
 
 /// Riga dell'elenco clienti: il necessario per cercare e riconoscere il cliente.
@@ -253,6 +258,7 @@ fn cliente_da_riga(r: &Row) -> rusqlite::Result<Cliente> {
         etichette: Vec::new(),
         archiviato_il: r.get(13)?,
         creato_il: r.get(14)?,
+        campi: campi::Valori::new(),
     })
 }
 
@@ -270,6 +276,7 @@ pub fn cliente(conn: &Connection, id: &str) -> Risultato<Cliente> {
         .optional()?
         .ok_or_else(|| Errore::dominio("CLIENTE_NON_TROVATO", "Questo cliente non esiste più."))?;
     c.etichette = etichette_di(conn, id)?;
+    c.campi = campi::valori(conn, id)?;
     Ok(c)
 }
 
@@ -384,6 +391,7 @@ fn normalizza_cliente(d: &DatiCliente) -> Risultato<DatiCliente> {
         condizioni: testo::paragrafo(&d.condizioni, 2000, "CONDIZIONI", "Condizioni commerciali")?,
         note: testo::paragrafo(&d.note, 4000, "NOTE", "Note")?,
         etichette,
+        campi: d.campi.clone(),
     })
 }
 
@@ -451,6 +459,7 @@ pub fn salva(conn: &Connection, id: Option<&str>, dati: &DatiCliente, autore: &S
         }
     };
     salva_etichette(&tx, &id, &d.etichette)?;
+    campi::salva_valori(&tx, Entita::Cliente, &id, &d.campi)?;
     tx.commit()?;
     cliente(conn, &id)
 }
@@ -484,6 +493,7 @@ pub fn elimina(conn: &Connection, id: &str, conferma: &str, autore: &Sessione) -
     }
     let tx = conn.unchecked_transaction()?;
     tx.execute("DELETE FROM clients WHERE id = ?1", [id])?;
+    campi::elimina_valori(&tx, id)?;
     pulisci_etichette(&tx)?;
     registra(&tx, Some(&autore.utente.id), "cliente_eliminato", Some("clients"), Some(id), None)?;
     tx.commit()?;

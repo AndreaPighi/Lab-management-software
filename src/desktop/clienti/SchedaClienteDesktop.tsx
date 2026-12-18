@@ -33,6 +33,7 @@ import { useAttivitaCambiate } from '../attivita/elenchi'
 import { RigaLavorazione } from '../lavorazioni/componenti'
 import { eAperta, useElenchi } from '../lavorazioni/elenchi'
 import { useRisorsa } from '../useRisorsa'
+import { CampiScheda } from '../campi'
 import {
   DialogoCliente,
   DialogoComunicazione,
@@ -241,6 +242,11 @@ export function SchedaClienteDesktop() {
           <Scheda titolo="Note" azioni={<Pulsante taglia="sm" variante="fantasma" icona={<Pencil />} onClick={() => setFinestra({ tipo: 'modifica' })}>Modifica</Pulsante>}>
             <p className="whitespace-pre-line text-fg-2">{c.note || 'Nessuna nota.'}</p>
           </Scheda>
+          {Object.keys(c.campi).length > 0 && (
+            <Scheda titolo="Altre informazioni" azioni={<Pulsante taglia="sm" variante="fantasma" icona={<Pencil />} onClick={() => setFinestra({ tipo: 'modifica' })}>Modifica</Pulsante>}>
+              <CampiScheda entita="cliente" valori={c.campi} />
+            </Scheda>
+          )}
         </div>
       )}
 

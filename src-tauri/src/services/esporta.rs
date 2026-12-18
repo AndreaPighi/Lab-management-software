@@ -12,6 +12,7 @@ use chrono::{DateTime, Local};
 use rusqlite::Connection;
 use rust_xlsxwriter::{Color, ExcelDateTime, Format, FormatBorder, Workbook, Worksheet, XlsxError};
 
+use super::campi::{self, Campo, Entita, TipoCampo, Valori};
 use super::elenchi;
 use super::lavorazioni::{self, FiltroLavorazioni};
 use super::riepiloghi::{RiepilogoMensile, descrivi_voce, nome_mese};
@@ -60,6 +61,32 @@ fn data(ws: &mut Worksheet, r: u32, c: u16, giorno: &str, stile: &Format) -> Res
 
 fn euro(cent: i64) -> f64 {
     cent as f64 / 100.0
+}
+
+/// Una colonna per campo personalizzato, dopo le colonne fisse; numeri e date restano numeri e date di Excel.
+fn intestazioni_campi(ws: &mut Worksheet, prima: u16, campi: &[Campo], stile: &Format) -> Result<(), XlsxError> {
+    for (i, c) in campi.iter().enumerate() {
+        ws.write_string_with_format(0, prima + i as u16, &c.nome, stile)?;
+        ws.set_column_width(prima + i as u16, (c.nome.chars().count() as f64 + 2.0).clamp(10.0, 30.0))?;
+    }
+    Ok(())
+}
+
+fn valori_campi(ws: &mut Worksheet, r: u32, prima: u16, campi: &[Campo], valori: &Valori, s: &Stili) -> Result<(), XlsxError> {
+    for (i, c) in campi.iter().enumerate() {
+        let col = prima + i as u16;
+        let Some(v) = valori.get(&c.id).filter(|v| !v.is_empty()) else { continue };
+        match c.tipo {
+            TipoCampo::Numero => match v.parse::<f64>() {
+                Ok(n) => ws.write_number(r, col, n).map(|_| ())?,
+                Err(_) => ws.write_string(r, col, v).map(|_| ())?,
+            },
+            TipoCampo::Data => data(ws, r, col, v, &s.data)?,
+            TipoCampo::SiNo => ws.write_string(r, col, if v == "1" { "Sì" } else { "No" }).map(|_| ())?,
+            TipoCampo::Testo | TipoCampo::Scelta => ws.write_string(r, col, v).map(|_| ())?,
+        }
+    }
+    Ok(())
 }
 
 fn intestazioni(ws: &mut Worksheet, r: u32, nomi: &[(&str, f64)], stile: &Format) -> Result<(), XlsxError> {
@@ -174,6 +201,8 @@ pub fn lavorazioni(conn: &Connection, ids: &[String], vede_prezzi: bool) -> Risu
     let mut tutte: HashMap<String, lavorazioni::LavorazioneInElenco> =
         lavorazioni::elenco(conn, &FiltroLavorazioni::default(), vede_prezzi)?.into_iter().map(|l| (l.id.clone(), l)).collect();
     let righe: Vec<_> = ids.iter().filter_map(|id| tutte.remove(id)).collect();
+    let campi = campi::da_esportare(conn, Entita::Lavorazione)?;
+    let valori = if campi.is_empty() { Vec::new() } else { righe.iter().map(|l| campi::valori(conn, &l.id)).collect::<Risultato<Vec<_>>>()? };
 
     (|| -> Result<Workbook, XlsxError> {
         let s = Stili::new();
@@ -196,6 +225,7 @@ pub fn lavorazioni(conn: &Connection, ids: &[String], vede_prezzi: bool) -> Risu
             colonne.push(("Totale", 12.0));
         }
         intestazioni(ws, 0, &colonne, &s.intestazione)?;
+        intestazioni_campi(ws, colonne.len() as u16, &campi, &s.intestazione)?;
         for (i, l) in righe.iter().enumerate() {
             let r = i as u32 + 1;
             ws.write_string(r, 0, &l.codice)?;
@@ -227,9 +257,12 @@ pub fn lavorazioni(conn: &Connection, ids: &[String], vede_prezzi: bool) -> Risu
             if let Some(t) = l.totale_cent {
                 ws.write_number_with_format(r, 10, euro(t), &s.euro)?;
             }
+            if let Some(v) = valori.get(i) {
+                valori_campi(ws, r, colonne.len() as u16, &campi, v, &s)?;
+            }
         }
         ws.set_freeze_panes(1, 0)?;
-        ws.autofilter(0, 0, righe.len() as u32, colonne.len() as u16 - 1)?;
+        ws.autofilter(0, 0, righe.len() as u32, (colonne.len() + campi.len()) as u16 - 1)?;
         Ok(libro)
     })()
     .map_err(errore)
@@ -238,6 +271,7 @@ pub fn lavorazioni(conn: &Connection, ids: &[String], vede_prezzi: bool) -> Risu
 /* ------------------------------------------------------------------ Elenco dei clienti */
 
 struct RigaCliente {
+    id: String,
     nome: String,
     privato: bool,
     via: String,
@@ -257,7 +291,7 @@ pub fn clienti(conn: &Connection, ids: &[String]) -> Risultato<Workbook> {
     let mut righe = Vec::new();
     for id in ids {
         let riga = conn.query_row(
-            "SELECT name, kind = 'private', street, zip, city, province, phone, whatsapp, email, archived_at IS NOT NULL,
+            "SELECT id, name, kind = 'private', street, zip, city, province, phone, whatsapp, email, archived_at IS NOT NULL,
                     (SELECT group_concat(trim(title || ' ' || first_name || ' ' || last_name), ', ') FROM
                        (SELECT title, first_name, last_name FROM client_contacts
                         WHERE client_id = c.id AND role = 'dentist' AND active = 1 ORDER BY last_name, first_name)),
@@ -267,18 +301,19 @@ pub fn clienti(conn: &Connection, ids: &[String]) -> Risultato<Workbook> {
             [id],
             |r| {
                 Ok(RigaCliente {
-                    nome: r.get(0)?,
-                    privato: r.get(1)?,
-                    via: r.get(2)?,
-                    cap: r.get(3)?,
-                    citta: r.get(4)?,
-                    provincia: r.get(5)?,
-                    telefono: r.get(6)?,
-                    whatsapp: r.get(7)?,
-                    email: r.get(8)?,
-                    archiviato: r.get(9)?,
-                    dentisti: r.get::<_, Option<String>>(10)?.unwrap_or_default(),
-                    etichette: r.get::<_, Option<String>>(11)?.unwrap_or_default(),
+                    id: r.get(0)?,
+                    nome: r.get(1)?,
+                    privato: r.get(2)?,
+                    via: r.get(3)?,
+                    cap: r.get(4)?,
+                    citta: r.get(5)?,
+                    provincia: r.get(6)?,
+                    telefono: r.get(7)?,
+                    whatsapp: r.get(8)?,
+                    email: r.get(9)?,
+                    archiviato: r.get(10)?,
+                    dentisti: r.get::<_, Option<String>>(11)?.unwrap_or_default(),
+                    etichette: r.get::<_, Option<String>>(12)?.unwrap_or_default(),
                 })
             },
         );
@@ -288,6 +323,8 @@ pub fn clienti(conn: &Connection, ids: &[String]) -> Risultato<Workbook> {
             Err(e) => return Err(e.into()),
         }
     }
+    let campi = campi::da_esportare(conn, Entita::Cliente)?;
+    let valori = if campi.is_empty() { Vec::new() } else { righe.iter().map(|c| campi::valori(conn, &c.id)).collect::<Risultato<Vec<_>>>()? };
     (|| -> Result<Workbook, XlsxError> {
         let s = Stili::new();
         let mut libro = Workbook::new();
@@ -308,9 +345,10 @@ pub fn clienti(conn: &Connection, ids: &[String]) -> Risultato<Workbook> {
             ("Archiviato", 10.0),
         ];
         intestazioni(ws, 0, &colonne, &s.intestazione)?;
+        intestazioni_campi(ws, colonne.len() as u16, &campi, &s.intestazione)?;
         for (i, c) in righe.iter().enumerate() {
             let r = i as u32 + 1;
-            let valori = [
+            let fissi = [
                 c.nome.as_str(),
                 if c.privato { "Privato" } else { "Studio" },
                 &c.via,
@@ -324,12 +362,15 @@ pub fn clienti(conn: &Connection, ids: &[String]) -> Risultato<Workbook> {
                 &c.etichette,
                 if c.archiviato { "Sì" } else { "" },
             ];
-            for (col, v) in valori.iter().enumerate() {
+            for (col, v) in fissi.iter().enumerate() {
                 ws.write_string(r, col as u16, *v)?;
+            }
+            if let Some(v) = valori.get(i) {
+                valori_campi(ws, r, colonne.len() as u16, &campi, v, &s)?;
             }
         }
         ws.set_freeze_panes(1, 0)?;
-        ws.autofilter(0, 0, righe.len() as u32, colonne.len() as u16 - 1)?;
+        ws.autofilter(0, 0, righe.len() as u32, (colonne.len() + campi.len()) as u16 - 1)?;
         Ok(libro)
     })()
     .map_err(errore)
@@ -360,6 +401,13 @@ mod test {
         assert_eq!(secondo.file_name().unwrap(), "Riepilogo novembre 2026 (2).xlsx");
         // Un file .xlsx è un archivio zip.
         assert_eq!(&std::fs::read(&primo).unwrap()[..2], b"PK");
+
+        // Con un campo personalizzato compilato si aggiunge una colonna.
+        let dati = campi::DatiCampo { entita: Some(Entita::Lavorazione), nome: "Numero d'ordine".into(), tipo: Some(TipoCampo::Numero), ..Default::default() };
+        let numero = campi::salva_campo(&conn, None, &dati, &titolare).unwrap();
+        campi::salva_valori(&conn, Entita::Lavorazione, &l.id, &HashMap::from([(numero.id.clone(), "12,5".to_string())])).unwrap();
+        assert_eq!(campi::da_esportare(&conn, Entita::Lavorazione).unwrap().len(), 1);
+        assert!(campi::da_esportare(&conn, Entita::Cliente).unwrap().is_empty());
 
         let ids = vec![l.id.clone(), "inesistente".to_string()];
         let p = salva(&mut lavorazioni(&conn, &ids, false).unwrap(), &cartella, "Lavorazioni 18/12/2026").unwrap();

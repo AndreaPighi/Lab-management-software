@@ -9,7 +9,7 @@ use rusqlite::Connection;
 use crate::db;
 use crate::errore::{Errore, Risultato};
 use crate::services::accesso::Sessione;
-use crate::services::{accesso, allegati, copie, impostazioni};
+use crate::services::{accesso, allegati, copie, impostazioni, privacy};
 
 pub struct Stato {
     pub cartella: PathBuf,
@@ -103,6 +103,18 @@ impl Stato {
             if e.codice() != "DATI_NON_DISPONIBILI" {
                 log::error!("pulizia allegati: {e}");
             }
+        }
+    }
+
+    /// Anonimizzazione dei pazienti nei lavori vecchi, se attivata (Impostazioni → Privacy).
+    /// Gira dopo la copia automatica.
+    pub fn anonimizza_se_serve(&self) {
+        let esito = self.con_db(|conn| privacy::anonimizza_se_attiva(conn, Local::now().date_naive()));
+        match esito {
+            Ok(n) if n > 0 => log::info!("anonimizzati {n} pazienti"),
+            Ok(_) => {}
+            Err(e) if e.codice() == "DATI_NON_DISPONIBILI" => {}
+            Err(e) => log::error!("anonimizzazione: {e}"),
         }
     }
 }

@@ -33,6 +33,7 @@ import { DialogoComunicazione } from '../clienti/dialoghi'
 import { Comunicazioni } from '../clienti/SchedaClienteDesktop'
 import { apri, indirizzoCompleto, linkWhatsapp, numeroWhatsapp } from '../collegamenti'
 import { useRisorsa } from '../useRisorsa'
+import { CampiScheda } from '../campi'
 import { Allegati } from './Allegati'
 import { SchedaAttivita } from '../attivita/componenti'
 import { useAttivitaCambiate } from '../attivita/elenchi'
@@ -198,6 +199,11 @@ export function SchedaLavorazioneDesktop() {
           <div className="grid gap-5 md:grid-cols-2">
             <Scheda titolo="Descrizione e note" azioni={<Pulsante taglia="sm" variante="fantasma" icona={<Pencil />} onClick={() => setFinestra('modifica')}>Modifica</Pulsante>}>
               {l.descrizione ? <p className="leading-relaxed whitespace-pre-line text-fg-2">{l.descrizione}</p> : <p className="text-fg-3">Nessuna indicazione.</p>}
+              {Object.keys(l.campi).length > 0 && (
+                <div className="mt-3 border-t border-line pt-3">
+                  <CampiScheda entita="lavorazione" valori={l.campi} />
+                </div>
+              )}
               {l.note && (
                 <div className="mt-3 border-t border-line pt-3">
                   <p className="text-[0.8rem] font-medium text-fg-3">Note interne</p>

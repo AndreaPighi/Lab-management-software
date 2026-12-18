@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use super::accesso::{Permesso, Sessione, richiedi};
 use super::attivita;
+use super::campi::{self, Entita};
 use super::clienti::{self, TipoCliente, nome_contatto};
 use super::elenchi::{self, Fase};
 use super::pazienti::{self, DatiPaziente};
@@ -149,6 +150,8 @@ pub struct Lavorazione {
     /// Istante UTC della consegna effettiva.
     pub consegnata_il: Option<String>,
     pub creata_il: String,
+    /// Campi personalizzati: id del campo → valore.
+    pub campi: campi::Valori,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -170,6 +173,8 @@ pub struct DatiLavorazione {
     pub materiale: Vec<DatiMateriale>,
     /// Lavorazione registrata dalla comanda di un ritiro appena fatto (§4.1): il ritiro si collega a lei.
     pub da_ritiro_id: Option<String>,
+    /// Campi personalizzati da salvare (id → valore; vuoto = cancella). Quelli assenti restano com'erano.
+    pub campi: HashMap<String, String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -348,6 +353,7 @@ fn da_riga(r: &Row) -> rusqlite::Result<Lavorazione> {
         },
         consegnata_il: r.get(23)?,
         creata_il: r.get(24)?,
+        campi: campi::Valori::new(),
     })
 }
 
@@ -395,6 +401,7 @@ pub fn lavorazione(conn: &Connection, id: &str, vede_prezzi: bool) -> Risultato<
         .ok_or_else(|| Errore::dominio("LAVORAZIONE_NON_TROVATA", "Questa lavorazione non esiste più."))?;
     l.voci = voci(conn, id, vede_prezzi)?;
     l.materiale = materiale(conn, id)?;
+    l.campi = campi::valori(conn, id)?;
     l.totale_cent = if vede_prezzi { Some(l.voci.iter().filter_map(|v| v.prezzo_cent).sum()) } else { None };
     Ok(l)
 }
@@ -771,6 +778,7 @@ pub fn salva(conn: &Connection, id: Option<&str>, dati: &DatiLavorazione, autore
     let tx = conn.unchecked_transaction()?;
     let nuova = id.is_none();
     let id = scrivi(&tx, id, dati, autore)?;
+    campi::salva_valori(&tx, Entita::Lavorazione, &id, &dati.campi)?;
     if let Some(ritiro) = dati.da_ritiro_id.as_deref().filter(|r| nuova && !r.is_empty()) {
         attivita::collega_ritiro(&tx, ritiro, &id)?;
     }
@@ -928,6 +936,8 @@ pub fn crea_rifacimento(
         descrizione: o.descrizione.clone(),
         note: String::new(),
         da_ritiro_id: None,
+        // Il rifacimento ripete le informazioni in più dell'originale.
+        campi: o.campi.clone().into_iter().collect(),
         voci: o
             .voci
             .iter()
@@ -990,6 +1000,7 @@ pub fn elimina(conn: &Connection, id: &str, conferma: &str, autore: &Sessione) -
     }
     let tx = conn.unchecked_transaction()?;
     tx.execute("DELETE FROM jobs WHERE id = ?1", [id])?;
+    campi::elimina_valori(&tx, id)?;
     registra(&tx, Some(&autore.utente.id), "lavorazione_eliminata", Some("jobs"), Some(id), Some(&codice))?;
     tx.commit()?;
     Ok(())

@@ -89,6 +89,37 @@ export interface VoceElencoApi {
 
 export type ConfigurazioneApi = Record<Elenco, VoceElencoApi[]>
 
+/* ------------------------------------------------------------------ Campi personalizzati e privacy */
+
+export type EntitaCampo = 'lavorazione' | 'cliente'
+export type TipoCampo = 'testo' | 'numero' | 'data' | 'siNo' | 'scelta'
+
+export interface CampoApi {
+  id: Id
+  entita: EntitaCampo
+  nome: string
+  tipo: TipoCampo
+  opzioni: string[]
+  /** Solo per queste categorie di lavorazione; vuoto = tutte. */
+  categorie: Id[]
+  attivo: boolean
+  usato: number
+}
+
+export interface DatiCampo {
+  entita: EntitaCampo
+  nome: string
+  tipo: TipoCampo
+  opzioni: string[]
+  categorie: Id[]
+  attivo: boolean
+}
+
+export interface Privacy {
+  anonimizza: boolean
+  dopoMesi: number
+}
+
 export interface DatiVoceElenco {
   nome: string
   tono?: Tono
@@ -142,9 +173,14 @@ export interface ClienteApi {
   etichette: string[]
   archiviatoIl: string | null
   creatoIl: string
+  /** Campi personalizzati: id del campo → valore. */
+  campi: Record<Id, string>
 }
 
-export type DatiCliente = Omit<ClienteApi, 'id' | 'archiviatoIl' | 'creatoIl'>
+export type DatiCliente = Omit<ClienteApi, 'id' | 'archiviatoIl' | 'creatoIl' | 'campi'> & {
+  /** Solo i campi da cambiare; un valore vuoto cancella. */
+  campi?: Record<Id, string>
+}
 
 export interface ClienteInElenco {
   id: Id
@@ -344,6 +380,8 @@ export interface LavorazioneApi {
   /** Istante UTC della consegna effettiva. */
   consegnataIl: string | null
   creataIl: string
+  /** Campi personalizzati: id del campo → valore. */
+  campi: Record<Id, string>
 }
 
 export interface DatiLavorazione {
@@ -362,6 +400,8 @@ export interface DatiLavorazione {
   materiale: { id?: Id | null; nome: string; daRestituire: boolean }[]
   /** Ritiro appena fatto da cui nasce la lavorazione: il ritiro si collega a lei. */
   daRitiroId?: Id | null
+  /** Solo i campi personalizzati da cambiare; un valore vuoto cancella. */
+  campi?: Record<Id, string>
 }
 
 export interface DatiCambioStato {
@@ -796,6 +836,15 @@ export const api = {
   salvaVoceElenco: (elenco: Elenco, id: Id | null, dati: DatiVoceElenco) => chiama<VoceElencoApi>('salva_voce_elenco', { elenco, id, dati }),
   eliminaVoceElenco: (elenco: Elenco, id: Id) => chiama<void>('elimina_voce_elenco', { elenco, id }),
   riordinaElenco: (elenco: Elenco, ids: Id[]) => chiama<void>('riordina_elenco', { elenco, ids }),
+
+  campiPersonalizzati: () => chiama<CampoApi[]>('campi_personalizzati'),
+  salvaCampo: (id: Id | null, dati: DatiCampo) => chiama<CampoApi>('salva_campo', { id, dati }),
+  eliminaCampo: (id: Id) => chiama<void>('elimina_campo', { id }),
+  riordinaCampi: (ids: Id[]) => chiama<void>('riordina_campi', { ids }),
+
+  privacy: (mesi?: number) => chiama<{ impostazioni: Privacy; daAnonimizzare: number }>('privacy', { mesi: mesi ?? null }),
+  /** Restituisce quanti pazienti sono stati anonimizzati subito. */
+  salvaPrivacy: (dati: Privacy) => chiama<number>('salva_privacy', { dati }),
 
   copie: () => chiama<{ cartella: string; copie: Copia[] }>('copie'),
   creaCopia: () => chiama<Copia>('crea_copia'),

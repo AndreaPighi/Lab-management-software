@@ -62,6 +62,7 @@ pub fn run() {
                 loop {
                     handle.state::<Stato>().copia_automatica_se_serve();
                     handle.state::<Stato>().pulisci_allegati();
+                    handle.state::<Stato>().anonimizza_se_serve();
                     std::thread::sleep(Duration::from_secs(60 * 60));
                 }
             });
@@ -92,6 +93,12 @@ pub fn run() {
             commands::salva_preferenze,
             commands::salva_calendario,
             commands::configurazione_elenchi,
+            commands::privacy,
+            commands::salva_privacy,
+            commands::campi_personalizzati,
+            commands::salva_campo,
+            commands::elimina_campo,
+            commands::riordina_campi,
             commands::salva_voce_elenco,
             commands::elimina_voce_elenco,
             commands::riordina_elenco,

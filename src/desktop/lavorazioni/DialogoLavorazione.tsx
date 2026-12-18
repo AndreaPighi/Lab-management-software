@@ -23,6 +23,7 @@ import { traGiorni } from '../../lib/dates'
 import { contiene, cx, prezzo } from '../../lib/format'
 import { usePermesso } from '../../lib/sessione'
 import { attivitaCambiate } from '../attivita/elenchi'
+import { CampiModulo, useCampi, valoriCambiati } from '../campi'
 import { ErroreGenerale, smista, type Errori } from '../errori'
 import { nomeCompleto, piuGiorniLavorativi, useElenchi } from './elenchi'
 
@@ -61,7 +62,7 @@ const CAMPI: Record<string, string> = {
   CLIENTE: 'cliente', PRESCRITTORE: 'dentista', PAZIENTE: 'paziente', NOME: 'paziente', COGNOME: 'paziente', SESSO: 'paziente',
   RICEVUTA: 'ricevuta', CONSEGNA: 'consegna', ORA: 'ora', ETA: 'eta',
   VOCI: 'voci', TIPOLOGIA: 'voci', ELEMENTI: 'voci', QUANTITA: 'voci', PREZZO: 'voci', MATERIALE: 'voci', COLORE: 'voci', NOTE_VOCE: 'voci',
-  MATERIALE_RICEVUTO: 'materiale', DESCRIZIONE: 'descrizione', NOTE: 'note',
+  MATERIALE_RICEVUTO: 'materiale', DESCRIZIONE: 'descrizione', NOTE: 'note', CAMPO: 'campi', CAMPO_NON_TROVATO: 'campi',
 }
 
 export function DialogoLavorazione({
@@ -115,6 +116,8 @@ export function DialogoLavorazione({
   const [descrizione, setDescrizione] = useState(lavorazione?.descrizione ?? '')
   const [note, setNote] = useState(lavorazione?.note ?? '')
   const [conNote, setConNote] = useState(!!lavorazione?.note)
+  const [campi, setCampi] = useState<Record<string, string>>(() => ({ ...(lavorazione?.campi ?? {}) }))
+  const definizioni = useCampi()
   const [codice, setCodice] = useState(lavorazione?.codice ?? '')
   const [tentato, setTentato] = useState(false)
   const [errori, setErrori] = useState<Errori>({})
@@ -244,6 +247,7 @@ export function DialogoLavorazione({
       }),
       materiale,
       daRitiroId: modifica ? null : (daRitiroId ?? null),
+      campi: valoriCambiati(definizioni, lavorazione?.campi ?? {}, campi),
     }
     setInvio(true)
     try {
@@ -557,6 +561,16 @@ export function DialogoLavorazione({
           <Campo etichetta="Descrizione e indicazioni" errore={errore('descrizione')}>
             <AreaTesto value={descrizione} onChange={(x) => { setDescrizione(x.target.value); tocca('descrizione') }} maxLength={2000} placeholder="Indicazioni della comanda, richieste particolari…" />
           </Campo>
+          <CampiModulo
+            entita="lavorazione"
+            categorie={voci.flatMap((v) => e?.tipologie.find((t) => t.id === v.tipologiaId)?.categoriaId ?? [])}
+            valori={campi}
+            onCambia={(id, v) => {
+              setCampi((c) => ({ ...c, [id]: v }))
+              tocca('campi')
+            }}
+            errore={errore('campi')}
+          />
           {conNote ? (
             <Campo etichetta="Note interne" aiuto="Restano in laboratorio: non si stampano sul cedolino." errore={errore('note')}>
               <AreaTesto value={note} onChange={(x) => { setNote(x.target.value); tocca('note') }} maxLength={4000} className="min-h-16" />

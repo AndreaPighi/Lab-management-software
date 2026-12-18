@@ -35,6 +35,8 @@ import { usePermesso } from '../../lib/sessione'
 import { DESKTOP } from '../../api/piattaforma'
 import { CopieDesktop, DatiDesktop, LaboratorioDesktop, ProfiliDesktop } from '../../desktop/ImpostazioniDesktop'
 import { CalendarioDesktop } from '../../desktop/impostazioni/Calendario'
+import { CampiDesktop } from '../../desktop/impostazioni/Campi'
+import { PrivacyDesktop } from '../../desktop/impostazioni/Privacy'
 import { AltriElenchiDesktop, StatiDesktop, TipologieDesktop } from '../../desktop/impostazioni/Elenchi'
 import { Logo } from '../../components/marchio'
 import { useAvviso } from '../../components/avvisi'
@@ -73,7 +75,7 @@ const SEZIONI: { id: string; nome: string; icona: ReactNode; gruppo: string }[] 
 const SEZIONI_LIBERE = ['aspetto']
 
 /** Nel programma desktop, le sezioni già collegate ai dati veri. Le altre arrivano con i moduli successivi. */
-const SEZIONI_DESKTOP = ['laboratorio', 'profili', 'aspetto', 'stati', 'tipologie', 'elenchi', 'agenda', 'backup', 'dati']
+const SEZIONI_DESKTOP = ['laboratorio', 'profili', 'aspetto', 'stati', 'tipologie', 'elenchi', 'campi', 'agenda', 'backup', 'privacy', 'dati']
 
 export function Impostazioni() {
   const completo = usePermesso('impostazioni')
@@ -123,7 +125,9 @@ export function Impostazioni() {
             {sezione === 'stati' && <StatiDesktop />}
             {sezione === 'tipologie' && <TipologieDesktop />}
             {sezione === 'elenchi' && <AltriElenchiDesktop />}
+            {sezione === 'campi' && <CampiDesktop />}
             {sezione === 'agenda' && <CalendarioDesktop />}
+            {sezione === 'privacy' && <PrivacyDesktop />}
             {sezione === 'backup' && <CopieDesktop />}
             {sezione === 'dati' && <DatiDesktop />}
           </>
@@ -139,7 +143,7 @@ export function Impostazioni() {
             {sezione === 'dati' && <SezioneDati />}
           </>
         )}
-        {['campi', 'dashboard'].includes(sezione) && <SezioneInArrivo nome={SEZIONI.find((x) => x.id === sezione)!.nome} />}
+        {!DESKTOP && ['campi', 'dashboard'].includes(sezione) && <SezioneInArrivo nome={SEZIONI.find((x) => x.id === sezione)!.nome} />}
       </div>
     </div>
   )

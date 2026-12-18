@@ -25,6 +25,7 @@ import { Dialogo } from '../../components/dialogo'
 import { AreaTesto, Campo, CampoTesto, Interruttore, Pulsante, Segmenti, Selezione } from '../../components/ui'
 import { cx } from '../../lib/format'
 import { usePermesso } from '../../lib/sessione'
+import { CampiModulo, useCampi, valoriCambiati } from '../campi'
 import { ErroreGenerale, smista, type Errori } from '../errori'
 
 
@@ -100,6 +101,7 @@ const VUOTO: DatiCliente = {
 const CAMPI_CLIENTE: Record<string, string> = {
   NOME_CLIENTE: 'nome', VIA: 'via', CAP: 'cap', CITTA: 'citta', PROVINCIA: 'provincia', TELEFONO: 'telefono',
   WHATSAPP: 'whatsapp', EMAIL: 'email', DA_RICORDARE: 'daRicordare', CONDIZIONI: 'condizioni', NOTE: 'note', ETICHETTA: 'etichette',
+  CAMPO: 'campi', CAMPO_NON_TROVATO: 'campi',
 }
 
 export function DialogoCliente({ cliente, onChiudi, onSalvato }: { cliente: ClienteApi | null; onChiudi: () => void; onSalvato: (c: ClienteApi) => void }) {
@@ -110,6 +112,8 @@ export function DialogoCliente({ cliente, onChiudi, onSalvato }: { cliente: Clie
   const [invio, setInvio] = useState(false)
   const [simili, setSimili] = useState<ClienteSimile[]>([])
   const [suggerimenti, setSuggerimenti] = useState<string[]>([])
+  const [campi, setCampi] = useState<Record<string, string>>(() => ({ ...(cliente?.campi ?? {}) }))
+  const definizioni = useCampi()
   const privato = dati.tipo === 'privato'
 
   useEffect(() => {
@@ -135,7 +139,7 @@ export function DialogoCliente({ cliente, onChiudi, onSalvato }: { cliente: Clie
     setInvio(true)
     setGenerale('')
     try {
-      const c = await api.salvaCliente(cliente?.id ?? null, dati)
+      const c = await api.salvaCliente(cliente?.id ?? null, { ...dati, campi: valoriCambiati(definizioni, cliente?.campi ?? {}, campi) })
       avviso({ tipo: 'successo', testo: cliente ? 'Cliente aggiornato' : `«${c.nome}» aggiunto ai clienti` })
       onSalvato(c)
     } catch (err) {
@@ -219,6 +223,15 @@ export function DialogoCliente({ cliente, onChiudi, onSalvato }: { cliente: Clie
             <AreaTesto value={dati.note} onChange={(e) => cambia('note', e.target.value)} maxLength={4000} />
           </Campo>
         </div>
+        <CampiModulo
+          entita="cliente"
+          valori={campi}
+          onCambia={(id, v) => {
+            setCampi((x) => ({ ...x, [id]: v }))
+            setErrori((e) => ({ ...e, campi: undefined }))
+          }}
+          errore={errori.campi}
+        />
         <ErroreGenerale testo={generale} />
       </form>
     </Dialogo>
