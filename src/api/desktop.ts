@@ -453,6 +453,8 @@ export interface TappaApi {
   cliente: string | null
   indirizzo: string
   telefono: string
+  /** Chi ha chiamato per il ritiro, o il dentista della lavorazione da consegnare. */
+  contattoId: Id | null
   contatto: string | null
   /** "Entro le". */
   ora: string | null
@@ -468,8 +470,8 @@ export interface TappaApi {
   fase: Fase | null
   voci: VoceBreve[]
   paziente: string | null
-  /** Materiale dello studio ancora da riportare. */
-  daRestituire: string[]
+  /** Materiale dello studio ancora da riportare (es. il modello). */
+  daRestituire: { id: Id; nome: string }[]
   /** Ritiri: la lavorazione è già registrata (o non serve). */
   registrata: boolean
 }
@@ -605,7 +607,8 @@ export const api = {
 
   elenchiLavorazioni: () => chiama<ElenchiApi>('elenchi_lavorazioni'),
   lavorazioni: (filtro?: { clienteId?: Id; pazienteId?: Id }) => chiama<LavorazioneInElenco[]>('lavorazioni', { filtro: filtro ?? null }),
-  conteggiLavorazioni: () => chiama<{ aperte: number; inRitardo: number }>('conteggi_lavorazioni'),
+  /** Numeri del menu laterale: lavorazioni aperte e in ritardo, tappe di oggi, attività scadute o di oggi. */
+  conteggiLavorazioni: () => chiama<{ aperte: number; inRitardo: number; giro: number; attivita: number }>('conteggi_lavorazioni'),
   schedaLavorazione: (id: Id) => chiama<SchedaLavorazioneApi>('scheda_lavorazione', { id }),
   prossimoCodice: (ricevutaIl: string | null) => chiama<string>('prossimo_codice', { ricevutaIl }),
   salvaLavorazione: (id: Id | null, dati: DatiLavorazione) => chiama<LavorazioneApi>('salva_lavorazione', { id, dati }),
@@ -631,6 +634,7 @@ export const api = {
   elenchiAgenda: () => chiama<ElenchiAgendaApi>('elenchi_agenda'),
   attivita: (filtro?: { clienteId?: Id; lavorazioneId?: Id; tappe?: boolean }) =>
     chiama<AttivitaApi[]>('attivita', { filtro: filtro ?? null }),
+  leggiAttivita: (id: Id) => chiama<AttivitaApi>('leggi_attivita', { id }),
   salvaAttivita: (id: Id | null, dati: DatiAttivita) => chiama<AttivitaApi>('salva_attivita', { id, dati }),
   completaAttivita: (id: Id, fatta: boolean) => chiama<AttivitaApi>('completa_attivita', { id, fatta }),
   eliminaAttivita: (id: Id) => chiama<void>('elimina_attivita', { id }),

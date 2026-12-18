@@ -9,11 +9,13 @@ import { Pulsante } from '../components/ui'
 import { SchermataAccesso } from '../features/accesso/Accesso'
 import { Impostazioni } from '../features/impostazioni/Impostazioni'
 import { Struttura } from '../features/layout/Struttura'
+import { ElencoAttivita } from './attivita/ElencoAttivita'
 import { Benvenuto } from './Benvenuto'
 import { FornitoreCreazioneDesktop } from './CreazioneDesktop'
 import { ElencoLavorazioni } from './lavorazioni/ElencoLavorazioni'
 import { SchedaLavorazioneDesktop } from './lavorazioni/SchedaLavorazioneDesktop'
 import { ElencoClienti } from './clienti/ElencoClienti'
+import { Giro } from './giro/Giro'
 import { SchedaClienteDesktop } from './clienti/SchedaClienteDesktop'
 import { PrimoAvvio } from './PrimoAvvio'
 
@@ -95,6 +97,8 @@ export function AppDesktop() {
               <Route index element={<Benvenuto />} />
               <Route path="lavorazioni" element={<ElencoLavorazioni />} />
               <Route path="lavorazioni/:id" element={<SchedaLavorazioneDesktop />} />
+              <Route path="giro" element={<Giro />} />
+              <Route path="attivita" element={<ElencoAttivita />} />
               <Route path="clienti" element={<ElencoClienti />} />
               <Route path="clienti/:id" element={<SchedaClienteDesktop />} />
               <Route path="impostazioni" element={<Impostazioni />} />

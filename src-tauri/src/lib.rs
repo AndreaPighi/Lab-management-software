@@ -114,6 +114,7 @@ pub fn run() {
             commands::allegati::togli_allegato,
             commands::agenda::elenchi_agenda,
             commands::agenda::attivita,
+            commands::agenda::leggi_attivita,
             commands::agenda::salva_attivita,
             commands::agenda::completa_attivita,
             commands::agenda::elimina_attivita,

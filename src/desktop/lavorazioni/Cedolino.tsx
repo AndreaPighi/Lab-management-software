@@ -10,7 +10,7 @@ import { cx, prezzo } from '../../lib/format'
 import { usePermesso } from '../../lib/sessione'
 import { doveVoce, nomeCompleto, nomeTipologia } from './elenchi'
 
-interface DatiCedolino {
+export interface DatiCedolino {
   lab: Laboratorio
   e: ElenchiApi
   l: LavorazioneApi
@@ -135,19 +135,25 @@ export function Cedolino({ d, conPrezzi }: { d: DatiCedolino; conPrezzi: boolean
 
 /** Anteprima del cedolino con stampa: formato e prezzi come in Impostazioni, i prezzi si possono togliere. */
 export function AnteprimaCedolino({ d, onChiudi }: { d: DatiCedolino; onChiudi: () => void }) {
+  return <AnteprimaCedolini elenco={[d]} titolo={`Cedolino ${d.l.codice}`} onChiudi={onChiudi} />
+}
+
+/** Più cedolini insieme (le consegne del giro): uno per foglio. */
+export function AnteprimaCedolini({ elenco, titolo, onChiudi }: { elenco: DatiCedolino[]; titolo: string; onChiudi: () => void }) {
   const vedePrezzi = usePermesso('prezzi')
-  const [conPrezzi, setConPrezzi] = useState(d.lab.cedolinoPrezzi)
+  const lab = elenco[0].lab
+  const [conPrezzi, setConPrezzi] = useState(lab.cedolinoPrezzi)
   const prezziVisibili = vedePrezzi && conPrezzi
-  const a4 = d.lab.cedolinoFormato === 'a4'
+  const a4 = lab.cedolinoFormato === 'a4'
 
   // Il nome del file proposto da "Salva come PDF" è il titolo della pagina.
   useEffect(() => {
     const prima = document.title
-    document.title = `Cedolino ${d.l.codice}`
+    document.title = titolo
     return () => {
       document.title = prima
     }
-  }, [d.l.codice])
+  }, [titolo])
 
   return (
     <>
@@ -155,8 +161,8 @@ export function AnteprimaCedolino({ d, onChiudi }: { d: DatiCedolino; onChiudi: 
         aperto
         onChiudi={onChiudi}
         larghezza="max-w-[680px]"
-        titolo={`Cedolino ${d.l.codice}`}
-        descrizione={`Anteprima di stampa · formato ${a4 ? 'A4' : 'A5 (mezzo foglio)'}`}
+        titolo={titolo}
+        descrizione={`Anteprima di stampa · ${elenco.length > 1 ? `${elenco.length} cedolini, uno per foglio · ` : ''}formato ${a4 ? 'A4' : 'A5 (mezzo foglio)'}`}
         piede={
           <>
             <label className={cx('mr-auto flex items-center gap-2.5 text-[0.9rem] text-fg', !vedePrezzi && 'opacity-50')}>
@@ -170,14 +176,18 @@ export function AnteprimaCedolino({ d, onChiudi }: { d: DatiCedolino; onChiudi: 
           </>
         }
       >
-        <div className="-mx-5 -my-4 bg-surface-3 px-5 py-6">
-          <Cedolino d={d} conPrezzi={prezziVisibili} />
+        <div className="-mx-5 -my-4 flex flex-col gap-6 bg-surface-3 px-5 py-6">
+          {elenco.map((d) => (
+            <Cedolino key={d.l.id} d={d} conPrezzi={prezziVisibili} />
+          ))}
         </div>
       </Dialogo>
       {createPortal(
         <div className="area-stampa">
           {a4 && <style>{'@media print { @page { size: A4; margin: 0 } .area-stampa .cedolino { padding: 15mm } }'}</style>}
-          <Cedolino d={d} conPrezzi={prezziVisibili} />
+          {elenco.map((d) => (
+            <Cedolino key={d.l.id} d={d} conPrezzi={prezziVisibili} />
+          ))}
         </div>,
         document.body,
       )}

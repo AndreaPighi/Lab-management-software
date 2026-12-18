@@ -16,7 +16,8 @@ const TAPPE = [
   { nome: 'Accesso, profili, impostazioni e copie di sicurezza', pronta: true },
   { nome: 'Clienti: studi, dentisti e pazienti', pronta: true },
   { nome: 'Lavorazioni, schema dell’arcata e cedolino', pronta: true },
-  { nome: 'Agenda, giro delle consegne e attività', pronta: false },
+  { nome: 'Giro delle consegne e dei ritiri, attività', pronta: true },
+  { nome: 'Agenda e promemoria', pronta: false },
   { nome: 'Pagina Oggi, ricerca e riepiloghi', pronta: false },
 ]
 

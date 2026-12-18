@@ -759,7 +759,7 @@ Lo sviluppo procede per **moduli**. Ogni modulo si chiude con: test automatici s
 
 Il backup è già nel modulo 0: nessun dato reale deve essere inserito prima che esista un backup funzionante.
 
-**Avanzamento (18 dicembre 2026):** moduli 0, 1 e 2 pronti. Il cedolino si stampa dalla scheda della lavorazione; la stampa di tutti i cedolini del giro arriva con il modulo 3. L'installer viene creato da GitHub Actions a ogni modifica del programma (`.github/workflows/installer.yml`).
+**Avanzamento (18 dicembre 2026):** moduli 0, 1 e 2 pronti. Del modulo 3 sono pronti il giro (consegne, ritiri e altre tappe, ordine trascinabile, percorso nelle mappe, stampa di tutti i cedolini del giorno, ritiri da registrare) e le attività (tasto T, attività automatiche dalle lavorazioni sospese o affidate all'esterno); mancano agenda e notifiche dei promemoria. L'installer viene creato da GitHub Actions a ogni modifica del programma (`.github/workflows/installer.yml`).
 
 **Aggiornamenti del programma:** fino al modulo 5 si aggiorna a mano, scaricando il nuovo installer da GitHub e installandolo sopra la versione precedente. I dati restano nella loro cartella; all'apertura il programma fa una copia di sicurezza e aggiorna il database da solo.
 

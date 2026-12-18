@@ -53,7 +53,7 @@ function useConteggi() {
 }
 
 /** Nel programma desktop, le sezioni già costruite. Le altre si vedono nel menu ma non si aprono ancora. */
-const SEZIONI_PRONTE = ['/', '/lavorazioni', '/clienti', '/impostazioni']
+const SEZIONI_PRONTE = ['/', '/lavorazioni', '/giro', '/attivita', '/clienti', '/impostazioni']
 
 function VoceNavigazione({
   a,
@@ -272,7 +272,7 @@ export function Struttura() {
               </span>
             </button>}
             <div className="flex-1" />
-            {!DESKTOP && <Menu
+            <Menu
               innesco={
                 <Pulsante variante="primario" icona={<Plus />}>
                   Nuovo
@@ -281,11 +281,11 @@ export function Struttura() {
             >
               <VoceMenu icona={<ClipboardPlus />} scorciatoia="N" onSeleziona={() => crea.lavorazione()}>Lavorazione</VoceMenu>
               <VoceMenu icona={<PackageOpen />} scorciatoia="R" onSeleziona={() => crea.ritiro()}>Ritiro da fare</VoceMenu>
-              <VoceMenu icona={<CalendarPlus />} scorciatoia="A" onSeleziona={() => crea.impegno()}>Appuntamento</VoceMenu>
+              {!DESKTOP && <VoceMenu icona={<CalendarPlus />} scorciatoia="A" onSeleziona={() => crea.impegno()}>Appuntamento</VoceMenu>}
               <VoceMenu icona={<ListChecks />} scorciatoia="T" onSeleziona={() => crea.attivita()}>Attività</VoceMenu>
-              <SeparatoreMenu />
-              <VoceMenu icona={<Users />}>Cliente</VoceMenu>
-            </Menu>}
+              {!DESKTOP && <SeparatoreMenu />}
+              {!DESKTOP && <VoceMenu icona={<Users />}>Cliente</VoceMenu>}
+            </Menu>
             <SceltaTema />
           </header>
           <main className="min-h-0 flex-1 overflow-y-auto">

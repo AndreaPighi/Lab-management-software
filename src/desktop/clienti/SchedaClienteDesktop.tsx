@@ -10,6 +10,7 @@ import {
   MapPin,
   MessageCircle,
   MoreHorizontal,
+  PackageOpen,
   Pencil,
   Phone,
   Plus,
@@ -27,6 +28,8 @@ import { contiene, cx, plurale } from '../../lib/format'
 import { usePermesso } from '../../lib/sessione'
 import { apri, indirizzoCompleto, linkEmail, linkMappa, linkWhatsapp, numeroWhatsapp } from '../collegamenti'
 import { useCreazione } from '../../features/layout/creazione-contesto'
+import { SchedaAttivita } from '../attivita/componenti'
+import { useAttivitaCambiate } from '../attivita/elenchi'
 import { RigaLavorazione } from '../lavorazioni/componenti'
 import { eAperta, useElenchi } from '../lavorazioni/elenchi'
 import { useRisorsa } from '../useRisorsa'
@@ -60,6 +63,11 @@ export function SchedaClienteDesktop() {
   const lavori = useRisorsa(() => api.lavorazioni({ clienteId: id }), [id])
   const [linguetta, setLinguetta] = useState<Linguetta>('panoramica')
   const [finestra, setFinestra] = useState<Finestra | null>(null)
+  const crea = useCreazione()
+  useAttivitaCambiate(() => {
+    void ricarica()
+    void lavori.ricarica()
+  })
 
   if (errore && !dati) {
     return (
@@ -129,6 +137,9 @@ export function SchedaClienteDesktop() {
           {wa && (
             <Pulsante icona={<MessageCircle className="text-green-600 dark:text-green-400" />} onClick={() => apri(linkWhatsapp(wa))}>WhatsApp</Pulsante>
           )}
+          {studio && !c.archiviatoIl && (
+            <Pulsante icona={<PackageOpen />} onClick={() => crea.ritiro({ clienteId: c.id })}>Ritiro da fare</Pulsante>
+          )}
           <Pulsante icona={<Phone />} onClick={() => setFinestra({ tipo: 'comunicazione' })}>Registra comunicazione</Pulsante>
           <Pulsante icona={<Pencil />} onClick={() => setFinestra({ tipo: 'modifica' })}>Modifica</Pulsante>
           <Menu innesco={<PulsanteIcona etichetta="Altre azioni" variante="secondario"><MoreHorizontal /></PulsanteIcona>}>
@@ -190,6 +201,7 @@ export function SchedaClienteDesktop() {
             <LavorazioniCliente clienteId={c.id} archiviato={!!c.archiviatoIl} elenco={lavori.dati} />
           </div>
           <div className="flex flex-col gap-5">
+            <SchedaAttivita elenco={dati.attivita} clienteId={c.id} />
             <Comunicazioni
               elenco={comunicazioni.slice(0, 5)}
               totale={comunicazioni.length}

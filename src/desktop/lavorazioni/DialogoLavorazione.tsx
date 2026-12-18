@@ -22,7 +22,7 @@ import { SchemaArcata } from '../../features/lavorazioni/SchemaArcata'
 import { traGiorni } from '../../lib/dates'
 import { contiene, cx, prezzo } from '../../lib/format'
 import { usePermesso } from '../../lib/sessione'
-import { aggiornaConteggi } from '../conteggi'
+import { attivitaCambiate } from '../attivita/elenchi'
 import { ErroreGenerale, smista, type Errori } from '../errori'
 import { nomeCompleto, piuGiorniLavorativi, useElenchi } from './elenchi'
 
@@ -69,6 +69,7 @@ export function DialogoLavorazione({
   paziente,
   clienteIniziale,
   prescrittoreIniziale,
+  daRitiroId,
   onChiudi,
   onSalvata,
 }: {
@@ -77,6 +78,8 @@ export function DialogoLavorazione({
   paziente?: PazienteApi | null
   clienteIniziale?: string
   prescrittoreIniziale?: string
+  /** Ritiro appena fatto da cui nasce la lavorazione: si collega a lei. */
+  daRitiroId?: string
   onChiudi: () => void
   onSalvata?: (l: LavorazioneApi) => void
 }) {
@@ -131,7 +134,8 @@ export function DialogoLavorazione({
         if (!attivo) return
         setScheda(s)
         const dentisti = s.contatti.filter((k) => k.ruolo === 'dentista' && k.attivo)
-        if (!modifica && dentisti.length === 1) setPrescrittoreId((p) => p || dentisti[0].id)
+        // Dal ritiro può arrivare chi ha chiamato: vale solo se è un dentista dello studio.
+        if (!modifica) setPrescrittoreId((p) => (dentisti.some((k) => k.id === p) ? p : dentisti.length === 1 ? dentisti[0].id : ''))
       },
       () => attivo && setScheda(null),
     )
@@ -239,11 +243,12 @@ export function DialogoLavorazione({
         }
       }),
       materiale,
+      daRitiroId: modifica ? null : (daRitiroId ?? null),
     }
     setInvio(true)
     try {
       const l = await api.salvaLavorazione(lavorazione?.id ?? null, dati)
-      void aggiornaConteggi()
+      attivitaCambiate()
       if (modifica) {
         avviso({ tipo: 'successo', testo: 'Lavorazione aggiornata' })
         onSalvata?.(l)

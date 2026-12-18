@@ -34,6 +34,8 @@ import { Comunicazioni } from '../clienti/SchedaClienteDesktop'
 import { apri, indirizzoCompleto, linkWhatsapp, numeroWhatsapp } from '../collegamenti'
 import { useRisorsa } from '../useRisorsa'
 import { Allegati } from './Allegati'
+import { SchedaAttivita } from '../attivita/componenti'
+import { useAttivitaCambiate } from '../attivita/elenchi'
 import { AnteprimaCedolino } from './Cedolino'
 import { ChipScadenza, IconaPriorita, PillolaStato } from './componenti'
 import { DialogoLavorazione } from './DialogoLavorazione'
@@ -66,6 +68,7 @@ export function SchedaLavorazioneDesktop() {
   const { dati, errore, ricarica } = useRisorsa(() => api.schedaLavorazione(id), [id])
   const [finestra, setFinestra] = useState<Finestra | null>(null)
   const lab = useDesktop((s) => s.avvio?.laboratorio)
+  useAttivitaCambiate(() => void ricarica())
 
   // Ctrl+P qui apre il cedolino; con l'anteprima aperta stampa davvero.
   useEffect(() => {
@@ -248,6 +251,8 @@ export function SchedaLavorazioneDesktop() {
         {/* Colonna laterale */}
         <div className="flex flex-col gap-5">
           <Consegna l={l} onSposta={() => setFinestra('consegna')} />
+
+          <SchedaAttivita elenco={dati.attivita} clienteId={cliente.id} lavorazioneId={l.id} />
 
           <Scheda titolo="Cliente">
             <Link to={`/clienti/${cliente.id}`} className="font-semibold text-fg hover:text-accent-soft-fg">{cliente.nome}</Link>

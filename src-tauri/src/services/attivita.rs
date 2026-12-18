@@ -216,6 +216,18 @@ pub fn elenco(conn: &Connection, filtro: &FiltroAttivita, oggi: NaiveDate) -> Ri
     Ok(v)
 }
 
+/// Quante attività (escluse le tappe del giro) sono scadute o da fare oggi, per chi è collegato
+/// o per nessuno in particolare: il numero accanto ad "Attività" nel menu.
+pub fn da_fare_entro(conn: &Connection, oggi: NaiveDate, utente: &str) -> Risultato<i64> {
+    Ok(conn.query_row(
+        "SELECT COUNT(*) FROM tasks t JOIN activity_types ty ON ty.id = t.activity_type_id
+         WHERE t.completed_at IS NULL AND ty.route_kind IS NULL AND t.due_on <= ?1
+           AND (t.assigned_to IS NULL OR t.assigned_to = ?2)",
+        params![oggi.format(FORMATO_DATA).to_string(), utente],
+        |r| r.get(0),
+    )?)
+}
+
 /// Ritiri fatti per cui non è ancora stata registrata la lavorazione (§4.1).
 pub fn ritiri_da_registrare(conn: &Connection) -> Risultato<Vec<Attivita>> {
     let mut st = conn.prepare(&format!(
@@ -588,6 +600,23 @@ mod test {
         let v = elenco(&conn, &FiltroAttivita::default(), oggi).unwrap();
         assert_eq!(v.iter().map(|a| a.id.as_str()).collect::<Vec<_>>(), vec![chiamata.id.as_str()]);
         assert_eq!(elenco(&conn, &FiltroAttivita { tappe: true, ..Default::default() }, oggi).unwrap().len(), 2);
+
+        // Il numero del menu conta solo le attività con scadenza entro oggi, di chi guarda o di nessuno.
+        assert_eq!(da_fare_entro(&conn, oggi, &t.utente.id).unwrap(), 0);
+        let per_oggi = |titolo: &str, a: Option<&str>| DatiAttivita {
+            tipo_id: "ta-ordine".into(),
+            titolo: titolo.into(),
+            scadenza: Some("2026-12-18".into()),
+            assegnata_a: a.map(Into::into),
+            ..Default::default()
+        };
+        let mia = salva(&conn, None, &per_oggi("Ordinare la zirconia", None), &t).unwrap();
+        let sua = salva(&conn, None, &per_oggi("Ordinare i dischi", Some(&s.utente.id)), &t).unwrap();
+        assert_eq!(da_fare_entro(&conn, oggi, &t.utente.id).unwrap(), 1);
+        assert_eq!(da_fare_entro(&conn, oggi, &s.utente.id).unwrap(), 2);
+        assert_eq!(da_fare_entro(&conn, giorno("2026-12-17"), &s.utente.id).unwrap(), 0);
+        elimina(&conn, &mia.id, &t).unwrap();
+        elimina(&conn, &sua.id, &t).unwrap();
 
         let fatta = completa(&conn, &chiamata.id, true, &s).unwrap();
         assert_eq!(fatta.fatta_da.as_deref(), Some("Segretario"));

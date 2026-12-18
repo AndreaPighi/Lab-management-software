@@ -35,6 +35,8 @@ pub struct Tappa {
     pub indirizzo: String,
     /// Del dentista o del contatto, altrimenti dello studio.
     pub telefono: String,
+    /// Chi ha chiamato per il ritiro, o il dentista della lavorazione da consegnare.
+    pub contatto_id: Option<String>,
     pub contatto: Option<String>,
     /// "Entro le".
     pub ora: Option<String>,
@@ -53,9 +55,17 @@ pub struct Tappa {
     pub voci: Vec<VoceBreve>,
     pub paziente: Option<String>,
     /// Consegne: materiale dello studio ancora da riportare.
-    pub da_restituire: Vec<String>,
+    pub da_restituire: Vec<DaRiportare>,
     /// Ritiri: la lavorazione è già registrata (o si è scelto che non serve).
     pub registrata: bool,
+}
+
+/// Materiale dello studio da riportare con la consegna (es. il modello).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DaRiportare {
+    pub id: String,
+    pub nome: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -81,7 +91,7 @@ pub fn giro(conn: &Connection, giorno: NaiveDate, oggi: NaiveDate) -> Risultato<
     let mut st = conn.prepare(
         "SELECT t.id, ty.route_kind, t.title, t.notes, t.due_on, t.due_time, t.client_id, c.name, c.street, c.zip, c.city,
                 c.province, c.phone, c.always_remember, k.title, k.first_name, k.last_name, k.phone, t.job_id, j.code,
-                t.completed_at, t.no_job
+                t.completed_at, t.no_job, t.contact_id
          FROM tasks t JOIN activity_types ty ON ty.id = t.activity_type_id
          LEFT JOIN clients c ON c.id = t.client_id
          LEFT JOIN client_contacts k ON k.id = t.contact_id
@@ -117,6 +127,7 @@ pub fn giro(conn: &Connection, giorno: NaiveDate, oggi: NaiveDate) -> Risultato<
                 &r.get::<_, Option<String>>(11)?.unwrap_or_default(),
             ),
             telefono: if telefono_contatto.is_empty() { telefono_cliente } else { telefono_contatto },
+            contatto_id: r.get(22)?,
             contatto,
             ora: r.get(5)?,
             titolo: r.get(2)?,
@@ -140,7 +151,7 @@ pub fn giro(conn: &Connection, giorno: NaiveDate, oggi: NaiveDate) -> Risultato<
     let mut st = conn.prepare(
         "SELECT j.id, j.code, j.due_on, j.due_time, j.status_id, s.phase, j.client_id, c.name, c.street, c.zip, c.city,
                 c.province, c.phone, c.always_remember, k.title, k.first_name, k.last_name, k.phone, p.first_name, p.last_name,
-                j.delivered_at
+                j.delivered_at, j.prescriber_id
          FROM jobs j JOIN job_statuses s ON s.id = j.status_id JOIN clients c ON c.id = j.client_id
          LEFT JOIN client_contacts k ON k.id = j.prescriber_id
          LEFT JOIN patients p ON p.id = j.patient_id
@@ -173,6 +184,7 @@ pub fn giro(conn: &Connection, giorno: NaiveDate, oggi: NaiveDate) -> Risultato<
             cliente: Some(r.get(7)?),
             indirizzo: indirizzo(&r.get::<_, String>(8)?, &r.get::<_, String>(9)?, &r.get::<_, String>(10)?, &r.get::<_, String>(11)?),
             telefono: if telefono_contatto.is_empty() { telefono_cliente } else { telefono_contatto },
+            contatto_id: r.get(21)?,
             contatto,
             ora: r.get(3)?,
             titolo: String::new(),
@@ -200,7 +212,7 @@ pub fn giro(conn: &Connection, giorno: NaiveDate, oggi: NaiveDate) -> Risultato<
         t.da_restituire = lavorazioni::materiale(conn, &id)?
             .into_iter()
             .filter(|m| m.da_restituire && m.restituito_il.is_none())
-            .map(|m| m.nome)
+            .map(|m| DaRiportare { id: m.id, nome: m.nome })
             .collect();
         tappe.push(t);
     }
@@ -301,7 +313,7 @@ mod test {
         assert_eq!(g.iter().map(|x| x.tipo).collect::<Vec<_>>(), vec![TipoTappa::Ritiro, TipoTappa::Consegna, TipoTappa::Tappa]);
         let consegna = &g[1];
         assert_eq!(consegna.indirizzo, "Via Roma 1, 40100 Bologna (BO)");
-        assert_eq!((consegna.paziente.as_deref(), consegna.da_restituire.clone()), (Some("Maria Bianchi"), vec!["Modello".to_string()]));
+        assert_eq!((consegna.paziente.as_deref(), consegna.da_restituire.iter().map(|m| m.nome.as_str()).collect::<Vec<_>>()), (Some("Maria Bianchi"), vec!["Modello"]));
         assert_eq!(consegna.voci.len(), 1);
         assert!(!g[0].registrata);
 

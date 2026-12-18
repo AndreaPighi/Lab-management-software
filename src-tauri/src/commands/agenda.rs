@@ -33,6 +33,12 @@ pub async fn attivita(stato: State<'_, Stato>, filtro: Option<FiltroAttivita>) -
 }
 
 #[tauri::command]
+pub async fn leggi_attivita(stato: State<'_, Stato>, id: String) -> Risultato<Attivita> {
+    stato.sessione()?;
+    stato.con_db(|conn| attivita::attivita(conn, &id))
+}
+
+#[tauri::command]
 pub async fn salva_attivita(stato: State<'_, Stato>, id: Option<String>, dati: DatiAttivita) -> Risultato<Attivita> {
     let s = stato.sessione()?;
     stato.con_db(|conn| attivita::salva(conn, id.as_deref(), &dati, &s))

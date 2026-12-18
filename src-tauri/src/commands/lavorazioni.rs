@@ -12,6 +12,7 @@ use crate::services::attivita::{self, Attivita, FiltroAttivita};
 use crate::services::clienti::{self, Cliente, Comunicazione, Contatto};
 use crate::services::copie::{self, TipoCopia};
 use crate::services::elenchi::{self, DatiLaboratorioEsterno, Elenchi, LaboratorioEsterno};
+use crate::services::giro;
 use crate::services::lavorazioni::{
     self, Conteggi, DatiCambioStato, DatiLavorazione, EventoStorico, FiltroLavorazioni, Lavorazione, LavorazioneInElenco,
 };
@@ -96,12 +97,31 @@ pub async fn scheda_lavorazione(stato: State<'_, Stato>, id: String) -> Risultat
     })
 }
 
-/// Numeri del menu laterale: lavorazioni aperte e in ritardo.
+/// Numeri del menu laterale.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConteggiMenu {
+    /// Lavorazioni aperte e in ritardo.
+    #[serde(flatten)]
+    lavorazioni: Conteggi,
+    /// Tappe del giro di oggi ancora da fare (compreso ciò che è rimasto indietro).
+    giro: usize,
+    /// Attività scadute o di oggi, di chi è collegato o di nessuno in particolare.
+    attivita: i64,
+}
+
 #[tauri::command]
-pub async fn conteggi_lavorazioni(stato: State<'_, Stato>) -> Risultato<Conteggi> {
-    stato.sessione()?;
+pub async fn conteggi_lavorazioni(stato: State<'_, Stato>) -> Risultato<ConteggiMenu> {
+    let s = stato.sessione()?;
     let adesso = Local::now();
-    stato.con_db(|conn| lavorazioni::conteggi(conn, adesso.date_naive(), adesso.time()))
+    let oggi = adesso.date_naive();
+    stato.con_db(|conn| {
+        Ok(ConteggiMenu {
+            lavorazioni: lavorazioni::conteggi(conn, oggi, adesso.time())?,
+            giro: giro::giro(conn, oggi, oggi)?.iter().filter(|t| !t.fatta).count(),
+            attivita: attivita::da_fare_entro(conn, oggi, &s.utente.id)?,
+        })
+    })
 }
 
 /// Il codice che avrà la prossima lavorazione ricevuta in quella data.
