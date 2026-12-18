@@ -246,6 +246,8 @@ pub struct Conteggi {
 pub struct FiltroLavorazioni {
     pub cliente_id: Option<String>,
     pub paziente_id: Option<String>,
+    /// Solo quelle non ancora consegnate né annullate (sospese comprese).
+    pub aperte: bool,
 }
 
 /* ------------------------------------------------------------------ Controlli dei dati */
@@ -415,14 +417,16 @@ pub fn storico(conn: &Connection, id: &str) -> Risultato<Vec<EventoStorico>> {
 pub fn elenco(conn: &Connection, filtro: &FiltroLavorazioni, vede_prezzi: bool) -> Risultato<Vec<LavorazioneInElenco>> {
     let cliente = filtro.cliente_id.as_deref().filter(|s| !s.is_empty());
     let paziente = filtro.paziente_id.as_deref().filter(|s| !s.is_empty());
-    const FILTRO: &str = "(?1 IS NULL OR j.client_id = ?1) AND (?2 IS NULL OR j.patient_id = ?2)";
+    let aperte = filtro.aperte;
+    const FILTRO: &str = "(?1 IS NULL OR j.client_id = ?1) AND (?2 IS NULL OR j.patient_id = ?2)
+        AND (?3 = 0 OR s.phase NOT IN ('delivered', 'cancelled'))";
 
     let mut voci: HashMap<String, Vec<(VoceBreve, i64)>> = HashMap::new();
     let mut st = conn.prepare(&format!(
         "SELECT i.job_id, i.job_type_id, i.teeth, i.arch, i.price_cents FROM job_items i JOIN jobs j ON j.id = i.job_id
-         WHERE {FILTRO} ORDER BY i.job_id, i.sort_order"
+         JOIN job_statuses s ON s.id = j.status_id WHERE {FILTRO} ORDER BY i.job_id, i.sort_order"
     ))?;
-    for r in st.query_map(params![cliente, paziente], |r| {
+    for r in st.query_map(params![cliente, paziente, aperte], |r| {
         Ok((
             r.get::<_, String>(0)?,
             VoceBreve {
@@ -438,10 +442,11 @@ pub fn elenco(conn: &Connection, filtro: &FiltroLavorazioni, vede_prezzi: bool) 
     }
 
     let mut st = conn.prepare(&format!(
-        "SELECT DISTINCT r.job_id FROM job_received_items r JOIN jobs j ON j.id = r.job_id
+        "SELECT DISTINCT r.job_id FROM job_received_items r JOIN jobs j ON j.id = r.job_id JOIN job_statuses s ON s.id = j.status_id
          WHERE r.to_return = 1 AND r.returned_at IS NULL AND {FILTRO}"
     ))?;
-    let da_restituire = st.query_map(params![cliente, paziente], |r| r.get::<_, String>(0))?.collect::<rusqlite::Result<HashSet<_>>>()?;
+    let da_restituire =
+        st.query_map(params![cliente, paziente, aperte], |r| r.get::<_, String>(0))?.collect::<rusqlite::Result<HashSet<_>>>()?;
 
     let mut st = conn.prepare(&format!(
         "SELECT j.id, j.code, j.client_id, c.name, c.kind, k.title, k.first_name, k.last_name, p.first_name, p.last_name,
@@ -452,7 +457,7 @@ pub fn elenco(conn: &Connection, filtro: &FiltroLavorazioni, vede_prezzi: bool) 
          WHERE {FILTRO}
          ORDER BY j.due_on, j.due_time IS NULL, j.due_time, j.code"
     ))?;
-    let righe = st.query_map(params![cliente, paziente], |r| {
+    let righe = st.query_map(params![cliente, paziente, aperte], |r| {
         let dentista = match r.get::<_, Option<String>>(5)? {
             Some(titolo) => Some(nome_contatto(&titolo, &r.get::<_, String>(6)?, &r.get::<_, String>(7)?)),
             None => None,
@@ -1102,7 +1107,7 @@ pub(crate) mod test {
         assert_eq!(p.len(), 1);
         assert_eq!(l.paziente_id.as_deref(), Some(p[0].id.as_str()));
 
-        let e = elenco(&conn, &FiltroLavorazioni { cliente_id: Some(c.clone()), paziente_id: None }, true).unwrap();
+        let e = elenco(&conn, &FiltroLavorazioni { cliente_id: Some(c.clone()), ..Default::default() }, true).unwrap();
         assert_eq!(e.len(), 1);
         assert_eq!(e[0].paziente.as_deref(), Some("Maria Bianchi"));
         assert_eq!(e[0].dentista.as_deref(), Some("Dott. Anna Verdi"));

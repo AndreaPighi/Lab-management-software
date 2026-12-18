@@ -58,7 +58,7 @@ impl Default for Preferenze {
     }
 }
 
-fn leggi<T: DeserializeOwned + Default>(conn: &Connection, chiave: &str) -> Risultato<T> {
+pub(crate) fn leggi<T: DeserializeOwned + Default>(conn: &Connection, chiave: &str) -> Risultato<T> {
     let testo: Option<String> =
         conn.query_row("SELECT value FROM settings WHERE key = ?1", [chiave], |r| r.get(0)).optional()?;
     Ok(match testo {
@@ -70,7 +70,7 @@ fn leggi<T: DeserializeOwned + Default>(conn: &Connection, chiave: &str) -> Risu
     })
 }
 
-fn scrivi<T: Serialize>(conn: &Connection, chiave: &str, valore: &T, autore: Option<&str>) -> Risultato<()> {
+pub(crate) fn scrivi<T: Serialize>(conn: &Connection, chiave: &str, valore: &T, autore: Option<&str>) -> Risultato<()> {
     conn.execute(
         "INSERT INTO settings (key, value, updated_at, updated_by) VALUES (?1, ?2, ?3, ?4)
          ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by",

@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use rusqlite::Connection;
+use rusqlite::functions::FunctionFlags;
 
 use crate::errore::{Errore, Risultato};
 
@@ -30,6 +31,15 @@ pub fn configura(conn: &Connection) -> Risultato<()> {
     conn.pragma_update(None, "foreign_keys", "ON")?;
     conn.pragma_update(None, "synchronous", "NORMAL")?;
     conn.pragma_update(None, "busy_timeout", 5000)?;
+    registra_funzioni(conn)
+}
+
+/// `normalizza(testo)` nelle query: minuscole, senza accenti né punteggiatura, come `testo::normalizza`.
+/// Serve alla ricerca, che così ignora maiuscole e accenti (docs §3.1 "Ricerca globale").
+pub fn registra_funzioni(conn: &Connection) -> Risultato<()> {
+    conn.create_scalar_function("normalizza", 1, FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC, |ctx| {
+        Ok(ctx.get::<Option<String>>(0)?.map(|v| crate::services::testo::normalizza(&v)).unwrap_or_default())
+    })?;
     Ok(())
 }
 
@@ -68,6 +78,7 @@ pub fn migra(conn: &mut Connection) -> Risultato<()> {
 pub fn in_memoria() -> Connection {
     let mut conn = Connection::open_in_memory().unwrap();
     conn.pragma_update(None, "foreign_keys", "ON").unwrap();
+    registra_funzioni(&conn).unwrap();
     migra(&mut conn).unwrap();
     conn
 }

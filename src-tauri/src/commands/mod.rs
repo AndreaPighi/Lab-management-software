@@ -7,6 +7,7 @@ pub mod agenda;
 pub mod allegati;
 pub mod clienti;
 pub mod lavorazioni;
+pub mod riepiloghi;
 
 use chrono::{Local, Utc};
 use serde::{Deserialize, Serialize};

@@ -6,12 +6,16 @@ pub mod allegati;
 pub mod attivita;
 pub mod clienti;
 pub mod copie;
+pub mod cruscotto;
 pub mod elenchi;
+pub mod esporta;
 pub mod giro;
 pub mod impostazioni;
 pub mod lavorazioni;
 pub mod pazienti;
 pub mod registro;
+pub mod ricerca;
+pub mod riepiloghi;
 pub mod testo;
 
 use chrono::{SecondsFormat, Utc};

@@ -68,6 +68,16 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            commands::riepiloghi::oggi,
+            commands::riepiloghi::riquadri_oggi,
+            commands::riepiloghi::salva_riquadri_oggi,
+            commands::riepiloghi::cerca,
+            commands::riepiloghi::riepilogo_mensile,
+            commands::riepiloghi::statistiche,
+            commands::riepiloghi::esporta_riepilogo,
+            commands::riepiloghi::esporta_lavorazioni,
+            commands::riepiloghi::esporta_clienti,
+            commands::riepiloghi::mostra_esportazione,
             commands::stato_avvio,
             commands::configura_primo_avvio,
             commands::accedi,

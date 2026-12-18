@@ -522,6 +522,151 @@ export interface PeriodoApi {
   attivita: AttivitaApi[]
 }
 
+/* ------------------------------------------------------------------ Oggi, ricerca, riepiloghi */
+
+export interface IndicatoriApi {
+  aperte: number
+  inRitardo: number
+  /** Aperte (non sospese) con la consegna da oggi a domenica. */
+  daConsegnareSettimana: number
+  consegnateMese: number
+  /** Consegnate nel mese entro il giorno previsto. */
+  puntualiMese: number
+  /** Solo per chi vede i prezzi. */
+  valoreMeseCent: number | null
+}
+
+export interface SettimanaApi {
+  /** Lunedì della settimana. */
+  inizio: string
+  ricevute: number
+  consegnate: number
+}
+
+/** Lavorazione ferma: sospesa (motivo, da sollecitare il) o presso un laboratorio esterno (nome, rientro previsto). */
+export interface FermaApi {
+  id: Id
+  codice: string
+  cliente: string
+  paziente: string | null
+  fase: Fase
+  motivo: string
+  giorno: string | null
+}
+
+export interface CruscottoApi {
+  indicatori: IndicatoriApi
+  /** Aperte, non sospese, in ritardo o con la consegna entro due settimane. */
+  scadenze: LavorazioneInElenco[]
+  perStato: { statoId: Id; quante: number }[]
+  andamento: SettimanaApi[]
+  ferme: FermaApi[]
+}
+
+export interface RiquadroApi {
+  id: string
+  visibile: boolean
+}
+
+export type TipoTrovato = 'lavorazione' | 'cliente' | 'contatto' | 'paziente' | 'impegno' | 'attivita'
+
+export interface TrovatoApi {
+  tipo: TipoTrovato
+  id: Id
+  titolo: string
+  dettaglio: string
+  clienteId: Id | null
+  /** Per un paziente: la lavorazione più recente. */
+  lavorazioneId: Id | null
+  statoId: Id | null
+  /** Lavorazioni: consegna; appuntamenti e attività: il giorno. */
+  giorno: string | null
+  /** Consegnata o annullata, archiviato, fatto, disattivato. */
+  chiuso: boolean
+  tappa: 'ritiro' | 'tappa' | null
+}
+
+export interface VoceRiepilogoApi {
+  descrizione: string
+  quantita: number
+  prezzoCent: number | null
+}
+
+export interface LavoroRiepilogoApi {
+  id: Id
+  codice: string
+  ricevutaIl: string
+  consegnataIl: string
+  paziente: string | null
+  voci: VoceRiepilogoApi[]
+  rifacimento: boolean
+  totaleCent: number | null
+}
+
+export interface GruppoRiepilogoApi {
+  chiave: string
+  /** Assente per i clienti privati (o le lavorazioni senza dentista). */
+  dentista: string | null
+  clienteId: Id
+  cliente: string
+  privato: boolean
+  lavori: LavoroRiepilogoApi[]
+  totaleCent: number | null
+}
+
+export interface RiepilogoMensileApi {
+  anno: number
+  mese: number
+  gruppi: GruppoRiepilogoApi[]
+  quante: number
+  totaleCent: number | null
+}
+
+export interface ConteggioApi {
+  nome: string
+  quante: number
+}
+
+export interface ConsegnateApi {
+  id: Id
+  nome: string
+  /** Per i dentisti: lo studio; per i clienti: la città. */
+  dettaglio: string
+  quante: number
+  valoreCent: number | null
+}
+
+export interface MeseApi {
+  /** "2026-12" */
+  mese: string
+  ricevute: number
+  consegnate: number
+  valoreCent: number | null
+}
+
+export interface StatisticheApi {
+  da: string
+  a: string
+  ricevute: number
+  consegnate: number
+  puntuali: number
+  giorniMedi: number | null
+  valoreCent: number | null
+  rifacimenti: number
+  motiviRifacimento: ConteggioApi[]
+  perTipologia: ConteggioApi[]
+  perCliente: ConsegnateApi[]
+  perDentista: ConsegnateApi[]
+  perMese: MeseApi[]
+}
+
+/** File Excel appena salvato (nella cartella Download) e se si è aperto. */
+export interface EsportatoApi {
+  nome: string
+  cartella: string
+  aperto: boolean
+}
+
 /* ------------------------------------------------------------------ Allegati */
 
 export type TipoAllegato = 'immagine' | 'pdf' | 'scansione' | 'altro'
@@ -653,4 +798,16 @@ export const api = {
     chiama<ImpegnoApi>('sposta_impegno', { id, inizio, fine, tuttoIlGiorno }),
   completaImpegno: (id: Id, fatto: boolean) => chiama<ImpegnoApi>('completa_impegno', { id, fatto }),
   eliminaImpegno: (id: Id) => chiama<void>('elimina_impegno', { id }),
+
+  oggi: () => chiama<CruscottoApi>('oggi'),
+  /** Vuoto se il profilo non ha mai scelto i riquadri: valgono quelli predefiniti. */
+  riquadriOggi: () => chiama<RiquadroApi[]>('riquadri_oggi'),
+  salvaRiquadriOggi: (riquadri: RiquadroApi[]) => chiama<RiquadroApi[]>('salva_riquadri_oggi', { riquadri }),
+  cerca: (testo: string) => chiama<TrovatoApi[]>('cerca', { testo }),
+  riepilogoMensile: (anno: number, mese: number) => chiama<RiepilogoMensileApi>('riepilogo_mensile', { anno, mese }),
+  statistiche: (da: string, a: string) => chiama<StatisticheApi>('statistiche', { da, a }),
+  esportaRiepilogo: (anno: number, mese: number) => chiama<EsportatoApi>('esporta_riepilogo', { anno, mese }),
+  esportaLavorazioni: (ids: Id[]) => chiama<EsportatoApi>('esporta_lavorazioni', { ids }),
+  esportaClienti: (ids: Id[]) => chiama<EsportatoApi>('esporta_clienti', { ids }),
+  mostraEsportazione: (nome: string) => chiama<void>('mostra_esportazione', { nome }),
 }
