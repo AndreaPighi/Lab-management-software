@@ -27,8 +27,11 @@ import {
 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useArchivio } from '../../api/mock/store'
+import { messaggioErrore } from '../../api/desktop'
 import { DESKTOP } from '../../api/piattaforma'
+import { azioniDesktop, useDesktop } from '../../api/sessione-desktop'
 import { attivitaAperte, eAperta, eInRitardo, oggiISO, tappeDelGiorno } from '../../api/selettori'
+import { useAvviso } from '../../components/avvisi'
 import { Avatar, Kbd, Pulsante, PulsanteIcona } from '../../components/ui'
 import { Menu, SeparatoreMenu, TitoloMenu, VoceMenu } from '../../components/dialogo'
 import { useTema, type Tema } from '../../lib/tema'
@@ -188,6 +191,25 @@ function MenuProfilo({ ridotto }: { ridotto: boolean }) {
   )
 }
 
+/** Sempre visibile nella modalità dimostrativa: si deve capire subito che i dati non sono quelli veri. */
+function BarraDimostrativa() {
+  const attiva = useDesktop((s) => !!s.avvio?.dimostrativo)
+  const avviso = useAvviso()
+  if (!attiva) return null
+  return (
+    <div className="flex h-9 shrink-0 items-center justify-center gap-3 border-b border-line bg-accent-soft px-3 text-[0.84rem] text-accent-soft-fg">
+      <span><strong className="font-semibold">Modalità dimostrativa</strong> · dati inventati, i tuoi non vengono toccati</span>
+      <button
+        type="button"
+        className="rounded-md px-2 py-0.5 font-semibold underline underline-offset-2 hover:no-underline"
+        onClick={() => void azioniDesktop.esciDaDimostrazione().catch((e) => avviso({ tipo: 'errore', testo: messaggioErrore(e) }))}
+      >
+        Torna ai dati veri
+      </button>
+    </div>
+  )
+}
+
 export function Struttura() {
   // DESKTOP non cambia mai durante l'esecuzione: l'ordine degli hook resta stabile.
   const conteggi = DESKTOP ? useConteggiDesktop() : (JSON.parse(useConteggi()) as Record<string, number>)
@@ -223,6 +245,7 @@ export function Struttura() {
           Prototipo · dati di esempio inventati · le modifiche non vengono salvate
         </div>
       )}
+      {DESKTOP && <BarraDimostrativa />}
       <div className="flex min-h-0 flex-1">
         {/* Menu laterale */}
         <aside

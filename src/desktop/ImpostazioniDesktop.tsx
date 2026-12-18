@@ -3,17 +3,16 @@
  * Nel prototipo restano quelle dimostrative in features/impostazioni.
  */
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { BarChart3, CheckCircle2, Euro, FolderOpen, HardDrive, Info, KeyRound, Loader2, Pencil, Plus, Printer, Settings, ShieldCheck, Timer, Trash2 } from 'lucide-react'
-import { api, ErroreApi, messaggioErrore, type Copia, type DatiProfilo, type Laboratorio, type PermessiRuoli } from '../api/desktop'
+import { BarChart3, CheckCircle2, Euro, FolderOpen, KeyRound, Loader2, Pencil, Plus, Printer, Settings, Timer, Trash2 } from 'lucide-react'
+import { api, ErroreApi, messaggioErrore, type DatiProfilo, type Laboratorio, type PermessiRuoli } from '../api/desktop'
 import { azioniDesktop, useDesktop } from '../api/sessione-desktop'
 import type { Permessi, Profilo, Ruolo, Tono } from '../api/types'
 import { useAvviso } from '../components/avvisi'
 import { Dialogo } from '../components/dialogo'
 import { Logo } from '../components/marchio'
-import { Avatar, Campo, CampoTesto, Interruttore, Pulsante, Scheda, Selezione, Suggerimento } from '../components/ui'
+import { Avatar, Campo, CampoTesto, Interruttore, Pulsante, Scheda, Selezione } from '../components/ui'
 import { cx } from '../lib/format'
 import { useUtente } from '../lib/sessione'
-import { dimensione, NOMI_TIPO_COPIA, quandoCopia } from './formati'
 
 function Titolo({ titolo, testo }: { titolo: string; testo: string }) {
   return (
@@ -433,104 +432,6 @@ export function DialogoPin({ profilo, sonoIo, onChiudi }: { profilo: Profilo; so
   )
 }
 
-/* ------------------------------------------------------------------ Copie di sicurezza */
-
-export function CopieDesktop() {
-  const avviso = useAvviso()
-  const preferenze = useDesktop((s) => s.avvio?.preferenze)
-  const [copie, setCopie] = useState<Copia[] | null>(null)
-  const [inCorso, setInCorso] = useState(false)
-
-  const carica = useCallback(() => {
-    api.copie().then((r) => setCopie(r.copie), (e) => avviso({ tipo: 'errore', testo: messaggioErrore(e) }))
-  }, [avviso])
-  useEffect(carica, [carica])
-
-  const creaOra = async () => {
-    setInCorso(true)
-    try {
-      await api.creaCopia()
-      avviso({ tipo: 'successo', testo: 'Copia creata e verificata' })
-      carica()
-    } catch (e) {
-      avviso({ tipo: 'errore', testo: messaggioErrore(e) })
-    } finally {
-      setInCorso(false)
-    }
-  }
-
-  const cambiaAutomatiche = async (attive: boolean) => {
-    if (!preferenze) return
-    try {
-      azioniDesktop.impostaPreferenze(await api.salvaPreferenze({ ...preferenze, copieAutomatiche: attive }))
-    } catch (e) {
-      avviso({ tipo: 'errore', testo: messaggioErrore(e) })
-    }
-  }
-
-  const ultima = copie?.[0]
-  return (
-    <>
-      <Titolo
-        titolo="Copie di sicurezza"
-        testo="Una copia automatica dei dati al giorno, salvata in una cartella di questo PC. Nessuna chiavetta, nessun servizio su Internet, nessun account: non bisogna fare niente."
-      />
-      <div className="flex flex-col gap-5">
-        {ultima ? (
-          <div className="flex items-start gap-3 rounded-xl border border-line bg-surface p-4 shadow-card">
-            <ShieldCheck className="mt-0.5 size-5 shrink-0 text-accent" />
-            <div>
-              <p className="font-semibold text-fg">Ultima copia: {quandoCopia(ultima).toLowerCase()}</p>
-              <p className="mt-0.5 text-[0.88rem] text-fg-3">Verificata subito dopo la creazione · {dimensione(ultima.dimensione)}</p>
-            </div>
-          </div>
-        ) : (
-          copie && <Suggerimento icona={<Info />}>Non c’è ancora nessuna copia. Creane una ora, oppure attendi quella automatica.</Suggerimento>
-        )}
-
-        <Scheda>
-          <label className="flex items-start gap-3">
-            <Interruttore attivo={preferenze?.copieAutomatiche ?? true} onCambia={cambiaAutomatiche} etichetta="Copie automatiche" />
-            <span>
-              <span className="block text-fg">Fai una copia automatica ogni giorno e prima di ogni aggiornamento</span>
-              <span className="block text-[0.84rem] text-fg-3">Serve se un errore o un aggiornamento danneggia i dati: si torna alla copia del giorno prima. Occupa pochi megabyte.</span>
-            </span>
-          </label>
-        </Scheda>
-
-        <div className="flex flex-wrap gap-2">
-          <Pulsante icona={inCorso ? <Loader2 className="animate-spin" /> : <HardDrive />} onClick={creaOra} disabled={inCorso}>
-            {inCorso ? 'Copia in corso…' : 'Crea una copia ora'}
-          </Pulsante>
-          <Pulsante variante="fantasma" icona={<FolderOpen />} onClick={() => api.apriCartella('copie').catch((e) => avviso({ tipo: 'errore', testo: messaggioErrore(e) }))}>
-            Apri la cartella
-          </Pulsante>
-        </div>
-
-        {!!copie?.length && (
-          <Scheda titolo="Copie presenti" sottotitolo={copie.length === 1 ? '1 copia' : `${copie.length} copie`} corpo="p-0">
-            <div className="max-h-[360px] overflow-y-auto">
-              {copie.map((c) => (
-                <div key={c.nomeFile} className="flex items-center gap-3 border-b border-line px-4 py-2.5 text-[0.9rem] last:border-0" title={c.nomeFile}>
-                  <CheckCircle2 className="size-4 shrink-0 text-accent" />
-                  <span className="flex-1 text-fg">{quandoCopia(c)}</span>
-                  <span className="text-fg-3">{NOMI_TIPO_COPIA[c.tipo]}</span>
-                  <span className="tabular w-20 text-right text-fg-3">{dimensione(c.dimensione)}</span>
-                </div>
-              ))}
-            </div>
-          </Scheda>
-        )}
-
-        <Suggerimento tono="blue" icona={<Info />}>
-          Le copie automatiche si tengono per 14 giorni, poi si cancellano da sole; quelle fatte a mano restano. Le copie sono su questo PC: se il disco si guasta, si perdono insieme ai dati.
-          Il ripristino guidato di una copia arriva con un prossimo aggiornamento.
-        </Suggerimento>
-      </div>
-    </>
-  )
-}
-
 /* ------------------------------------------------------------------ Posizione dei dati */
 
 export function DatiDesktop() {
@@ -551,7 +452,6 @@ export function DatiDesktop() {
         <p className="mt-3 text-[0.88rem] text-fg-3">
           Contiene il database (gestionale.db), le copie di sicurezza (cartella backup) e il registro tecnico degli errori (cartella log). Non spostare né modificare questi file.
         </p>
-        <p className="mt-4 text-[0.84rem] text-fg-3">Versione del programma: {avvio?.versione}</p>
       </Scheda>
     </>
   )

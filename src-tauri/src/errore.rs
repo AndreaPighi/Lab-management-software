@@ -33,6 +33,8 @@ impl Errore {
         Errore::Dominio { codice, messaggio: messaggio.into(), attesa: None }
     }
 
+    /// Per le prove: l'interfaccia riceve il codice già scritto nella risposta.
+    #[cfg(test)]
     pub fn codice(&self) -> &'static str {
         match self {
             Errore::Dominio { codice, .. } => codice,

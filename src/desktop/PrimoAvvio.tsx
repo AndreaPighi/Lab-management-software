@@ -5,6 +5,7 @@ import { azioniDesktop } from '../api/sessione-desktop'
 import { Avatar, Campo, CampoTesto, Pulsante } from '../components/ui'
 import { CorniceAccesso, Tastierino } from '../features/accesso/Accesso'
 import { cx } from '../lib/format'
+import { PulsanteDimostrazione } from './impostazioni/Programma'
 
 type Passo = 'benvenuto' | 'pin-titolare' | 'segretario' | 'pin-segretario' | 'fine'
 
@@ -55,6 +56,7 @@ export function PrimoAvvio() {
           testo="Prepariamo il programma: bastano un paio di minuti. Tutto si potrà cambiare in seguito dalle Impostazioni."
           onAvanti={() => setPasso('pin-titolare')}
           pronto={!!laboratorio.trim() && !!titolare.trim()}
+          altro={<PulsanteDimostrazione etichetta="Prova con dati inventati" />}
         >
           <Campo etichetta="Nome del laboratorio">
             <CampoTesto value={laboratorio} onChange={(e) => setLaboratorio(e.target.value)} maxLength={80} autoFocus />

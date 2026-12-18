@@ -12,10 +12,11 @@ pub mod riepiloghi;
 use chrono::{Local, Utc};
 use serde::{Deserialize, Serialize};
 use tauri::State;
+use tauri::ipc::{InvokeBody, Request};
 
 use crate::errore::{Errore, Risultato};
 use crate::services::accesso::{self, DatiProfilo, Permesso, PermessiRuoli, Profilo, Ruolo, Sessione};
-use crate::services::copie::{self, Copia, TipoCopia};
+use crate::services::copie::{self, Contenuto, Copia, EsameCopia, TipoCopia};
 use crate::services::campi::{self, Campo, DatiCampo};
 use crate::services::privacy::{self, Privacy};
 use crate::services::configurazione::{self, Configurazione, DatiVoce, Elenco, VoceElenco};
@@ -28,7 +29,15 @@ pub struct StatoAvvio {
     /// "pronto", "primo_avvio" oppure "errore".
     stato: &'static str,
     errore: Option<String>,
+    /// Con "errore": vero se si può ripristinare una copia di sicurezza.
+    ripristinabile: bool,
     versione: String,
+    /// Versione portatile: si aggiorna sostituendo il programma, non con l'installer.
+    portatile: bool,
+    /// Sono aperti i dati inventati della modalità dimostrativa.
+    dimostrativo: bool,
+    /// Solo nella modalità dimostrativa: chi è già dentro, così non serve il PIN.
+    sessione: Option<Sessione>,
     cartella_dati: String,
     laboratorio: Option<Laboratorio>,
     /// Profili attivi, per la schermata di accesso.
@@ -41,9 +50,13 @@ pub struct StatoAvvio {
 pub async fn stato_avvio(stato: State<'_, Stato>) -> Risultato<StatoAvvio> {
     let mut risposta = StatoAvvio {
         stato: "errore",
-        errore: stato.errore_avvio().map(String::from),
+        errore: stato.errore_avvio(),
+        ripristinabile: stato.ripristinabile(),
         versione: stato.programma.clone(),
-        cartella_dati: stato.cartella.to_string_lossy().into_owned(),
+        portatile: stato.portatile,
+        dimostrativo: stato.dimostrativo(),
+        sessione: if stato.dimostrativo() { stato.sessione().ok() } else { None },
+        cartella_dati: stato.cartella().to_string_lossy().into_owned(),
         laboratorio: None,
         profili: Vec::new(),
         preferenze: None,
@@ -312,7 +325,9 @@ pub struct ElencoCopie {
 
 #[tauri::command]
 pub async fn copie(stato: State<'_, Stato>) -> Risultato<ElencoCopie> {
-    stato.sessione()?;
+    if !stato.ripristinabile() {
+        stato.sessione()?;
+    }
     let cartella = stato.cartella_copie();
     Ok(ElencoCopie { cartella: cartella.to_string_lossy().into_owned(), copie: copie::elenco(&cartella)? })
 }
@@ -329,8 +344,66 @@ pub async fn crea_copia(stato: State<'_, Stato>) -> Risultato<Copia> {
 #[tauri::command]
 pub async fn apri_cartella(stato: State<'_, Stato>, quale: String) -> Risultato<()> {
     stato.sessione()?;
-    let cartella = if quale == "copie" { stato.cartella_copie() } else { stato.cartella.clone() };
+    let cartella = if quale == "copie" { stato.cartella_copie() } else { stato.cartella() };
     std::fs::create_dir_all(&cartella)?;
     std::process::Command::new("explorer").arg(&cartella).spawn()?;
     Ok(())
+}
+
+/* ------------------------------------------------------------------ Ripristino di una copia */
+
+/// Ripristinare è del titolare. Se i dati non si aprono non c'è nessun profilo con cui entrare:
+/// in quel caso, e solo in quello, si può ripristinare senza PIN (dopo, serve il PIN della copia).
+fn puo_ripristinare(stato: &Stato) -> Risultato<()> {
+    if stato.ripristinabile() {
+        return Ok(());
+    }
+    accesso::richiedi(&stato.sessione()?, Permesso::Impostazioni)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConfrontoCopia {
+    #[serde(flatten)]
+    esame: EsameCopia,
+    /// I dati di oggi; assente se non si aprono.
+    attuale: Option<Contenuto>,
+}
+
+/// Verifica una copia e la confronta con i dati di oggi, senza cambiare niente.
+#[tauri::command]
+pub async fn esamina_copia(stato: State<'_, Stato>, nome_file: String) -> Risultato<ConfrontoCopia> {
+    puo_ripristinare(&stato)?;
+    let esame = copie::esamina(&stato.cartella_copie(), &nome_file)?;
+    Ok(ConfrontoCopia { esame, attuale: stato.con_db(copie::contenuto).ok() })
+}
+
+/// Aggiunge all'elenco una copia scelta dall'utente; il file arriva come byte grezzi.
+#[tauri::command]
+pub async fn importa_copia(stato: State<'_, Stato>, request: Request<'_>) -> Risultato<Copia> {
+    puo_ripristinare(&stato)?;
+    let InvokeBody::Raw(contenuto) = request.body() else {
+        return Err(Errore::Interno("copia senza contenuto".into()));
+    };
+    copie::importa(&stato.cartella_copie(), contenuto)
+}
+
+/// Sostituisce i dati con quelli della copia. Dopo, l'interfaccia si ricarica e chiede il PIN.
+#[tauri::command]
+pub async fn ripristina_copia(stato: State<'_, Stato>, nome_file: String) -> Risultato<()> {
+    puo_ripristinare(&stato)?;
+    stato.ripristina(&nome_file)
+}
+
+/* ------------------------------------------------------------------ Modalità dimostrativa */
+
+/// Apre i dati inventati. Si può fare anche prima di entrare: non mostra e non tocca niente di vero.
+#[tauri::command]
+pub async fn entra_in_dimostrazione(stato: State<'_, Stato>) -> Risultato<()> {
+    stato.entra_in_dimostrazione()
+}
+
+#[tauri::command]
+pub async fn esci_da_dimostrazione(stato: State<'_, Stato>) -> Risultato<()> {
+    stato.esci_da_dimostrazione()
 }

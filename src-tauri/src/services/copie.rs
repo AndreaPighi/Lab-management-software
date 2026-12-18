@@ -7,6 +7,9 @@
 //! Appena scritta, la copia viene riaperta e verificata: impronta identica e database integro.
 //! Una copia che non supera la verifica viene cancellata e l'errore segnalato.
 //! Restano solo su questo PC: nessuna chiavetta, nessun servizio esterno (decisione del 16/12/2026).
+//!
+//! Qui anche i pezzi del ripristino guidato: controllare una copia, dire cosa contiene, estrarne il database.
+//! La sostituzione dei dati la fa `Stato::ripristina`, che ha in mano il database aperto.
 
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
@@ -21,6 +24,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use super::nuovo_id;
+use crate::db;
 use crate::errore::{Errore, Risultato};
 
 pub const ESTENSIONE: &str = "labbackup";
@@ -173,6 +177,12 @@ pub fn crea(conn: &Connection, cartella: &Path, tipo: TipoCopia, programma: &str
 pub fn verifica(file: &Path) -> Risultato<()> {
     let cartella = file.parent().unwrap_or(Path::new("."));
     let estratto = FileTemporaneo(cartella.join(format!(".verifica-{}.db", nuovo_id())));
+    estrai(file, &estratto.0)?;
+    Ok(())
+}
+
+/// Estrae il database in `destinazione` e lo controlla: impronta identica a quella della scheda, database integro.
+fn estrai(file: &Path, destinazione: &Path) -> Risultato<Scheda> {
     let mut scheda: Option<Scheda> = None;
     let mut trovato = false;
 
@@ -187,7 +197,7 @@ pub fn verifica(file: &Path) -> Risultato<()> {
                 scheda = Some(serde_json::from_str(&testo)?);
             }
             "gestionale.db" => {
-                io::copy(&mut voce, &mut File::create(&estratto.0)?)?;
+                io::copy(&mut voce, &mut File::create(destinazione)?)?;
                 trovato = true;
             }
             _ => {}
@@ -198,11 +208,117 @@ pub fn verifica(file: &Path) -> Risultato<()> {
     if !trovato {
         return Err(Errore::Interno("copia senza database".into()));
     }
-    if impronta(&estratto.0)? != scheda.sha256 {
+    if impronta(destinazione)? != scheda.sha256 {
         return Err(Errore::Interno("impronta della copia diversa da quella attesa".into()));
     }
-    controlla_integrita(&estratto.0)?;
+    controlla_integrita(destinazione)?;
+    Ok(scheda)
+}
+
+/* ------------------------------------------------------------------ Ripristino */
+
+/// Quanti dati ci sono: serve a confrontare una copia con i dati di oggi prima di ripristinarla.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Contenuto {
+    pub clienti: i64,
+    pub pazienti: i64,
+    pub lavorazioni: i64,
+    /// Codice dell'ultima lavorazione registrata.
+    pub ultima_lavorazione: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EsameCopia {
+    pub copia: Copia,
+    /// Versione del programma che l'ha creata.
+    pub programma: String,
+    pub contenuto: Contenuto,
+}
+
+/// Le copie dei primi moduli non hanno ancora tutte le tabelle: quelle che mancano contano zero.
+pub fn contenuto(conn: &Connection) -> Risultato<Contenuto> {
+    let conta = |tabella: &str| -> Risultato<i64> {
+        let esiste: bool = conn.query_row("SELECT count(*) > 0 FROM sqlite_master WHERE type = 'table' AND name = ?1", [tabella], |r| r.get(0))?;
+        Ok(if esiste { conn.query_row(&format!("SELECT count(*) FROM {tabella}"), [], |r| r.get(0))? } else { 0 })
+    };
+    let lavorazioni = conta("jobs")?;
+    let ultima_lavorazione = match lavorazioni {
+        0 => None,
+        _ => Some(conn.query_row("SELECT code FROM jobs ORDER BY year DESC, number DESC LIMIT 1", [], |r| r.get(0))?),
+    };
+    Ok(Contenuto { clienti: conta("clients")?, pazienti: conta("patients")?, lavorazioni, ultima_lavorazione })
+}
+
+fn non_valida(e: Errore) -> Errore {
+    match e {
+        Errore::Dominio { .. } => e,
+        altro => {
+            log::warn!("copia non valida: {altro}");
+            Errore::dominio("COPIA_NON_VALIDA", "Questo file non è una copia del gestionale, oppure è danneggiato. I tuoi dati non sono stati toccati.")
+        }
+    }
+}
+
+/// Cerca la copia per nome tra quelle presenti: non si accettano percorsi.
+fn trova(cartella: &Path, nome_file: &str) -> Risultato<Copia> {
+    elenco(cartella)?
+        .into_iter()
+        .find(|c| c.nome_file == nome_file)
+        .ok_or_else(|| Errore::dominio("COPIA_NON_TROVATA", "Questa copia non c'è più: aggiorna l'elenco."))
+}
+
+/// Estrae il database di una copia pronto per sostituire quello in uso, dopo averlo controllato.
+/// Una copia fatta da una versione più recente del programma si rifiuta.
+pub fn estrai_per_ripristino(cartella: &Path, nome_file: &str, destinazione: &Path) -> Risultato<Copia> {
+    let copia = trova(cartella, nome_file)?;
+    let scheda = estrai(&cartella.join(&copia.nome_file), destinazione).map_err(non_valida)?;
+    controlla_versione(&scheda)?;
+    Ok(copia)
+}
+
+fn controlla_versione(scheda: &Scheda) -> Risultato<()> {
+    if scheda.formato > FORMATO || scheda.versione_database > db::VERSIONE_SCHEMA {
+        return Err(Errore::dominio(
+            "COPIA_PIU_RECENTE",
+            "Questa copia è stata fatta da una versione più recente del programma. Aggiorna il programma e riprova.",
+        ));
+    }
     Ok(())
+}
+
+/// Verifica una copia e dice cosa contiene, senza toccare i dati in uso.
+pub fn esamina(cartella: &Path, nome_file: &str) -> Risultato<EsameCopia> {
+    let copia = trova(cartella, nome_file)?;
+    let estratto = FileTemporaneo(cartella.join(format!(".esame-{}.db", nuovo_id())));
+    let scheda = estrai(&cartella.join(&copia.nome_file), &estratto.0).map_err(non_valida)?;
+    controlla_versione(&scheda)?;
+    let conn = Connection::open_with_flags(&estratto.0, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX)?;
+    let contenuto = contenuto(&conn)?;
+    Ok(EsameCopia { copia, programma: scheda.programma, contenuto })
+}
+
+/// Aggiunge all'elenco una copia scelta dall'utente (per esempio portata da un altro PC).
+/// Resta come copia fatta a mano, quindi non si cancella da sola.
+pub fn importa(cartella: &Path, contenuto: &[u8]) -> Risultato<Copia> {
+    fs::create_dir_all(cartella)?;
+    let arrivato = FileTemporaneo(cartella.join(format!(".importa-{}.{ESTENSIONE}.parziale", nuovo_id())));
+    fs::write(&arrivato.0, contenuto)?;
+    let estratto = FileTemporaneo(cartella.join(format!(".importa-{}.db", nuovo_id())));
+    let scheda = estrai(&arrivato.0, &estratto.0).map_err(non_valida)?;
+    controlla_versione(&scheda)?;
+
+    // La stessa copia c'è già: non si duplica.
+    for c in elenco(cartella)?.into_iter().filter(|c| c.dimensione == contenuto.len() as u64) {
+        if fs::read(cartella.join(&c.nome_file))? == contenuto {
+            return Ok(c);
+        }
+    }
+    let finale = nome_libero(cartella, scheda.creata_il, TipoCopia::Manuale);
+    fs::rename(&arrivato.0, &finale)?;
+    log::info!("copia aggiunta all'elenco");
+    trova(cartella, &finale.file_name().unwrap_or_default().to_string_lossy())
 }
 
 /// Copie presenti, dalla più recente.
@@ -303,6 +419,34 @@ mod test {
         fs::write(&p, byte).unwrap();
         assert!(verifica(&p).is_err());
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn esame_e_importazione_di_una_copia() {
+        let conn = in_memoria();
+        let dir = cartella_prova();
+        let c = crea(&conn, &dir, TipoCopia::Automatica, "0.1.0", ore(16, 9)).unwrap();
+        let esame = esamina(&dir, &c.nome_file).unwrap();
+        assert_eq!(esame.contenuto, Contenuto::default());
+        assert_eq!(esame.programma, "0.1.0");
+        // Solo copie dell'elenco: niente percorsi.
+        assert_eq!(esamina(&dir, "../gestionale.db").unwrap_err().codice(), "COPIA_NON_TROVATA");
+
+        // Da un'altra cartella (un altro PC): entra nell'elenco come copia a mano, una volta sola.
+        let altro = cartella_prova();
+        let byte = fs::read(dir.join(&c.nome_file)).unwrap();
+        let importata = importa(&altro, &byte).unwrap();
+        assert_eq!((importata.tipo, importata.creata_il), (TipoCopia::Manuale, ore(16, 9)));
+        assert_eq!(importa(&altro, &byte).unwrap().nome_file, importata.nome_file);
+        assert_eq!(importa(&altro, b"non e' una copia").unwrap_err().codice(), "COPIA_NON_VALIDA");
+        assert_eq!(fs::read_dir(&altro).unwrap().count(), 1, "nessun file lasciato in giro");
+
+        // Fatta da una versione più recente del programma.
+        conn.pragma_update(None, "user_version", db::VERSIONE_SCHEMA + 1).unwrap();
+        let futura = crea(&conn, &dir, TipoCopia::Manuale, "9.0.0", ore(16, 10)).unwrap();
+        assert_eq!(esamina(&dir, &futura.nome_file).unwrap_err().codice(), "COPIA_PIU_RECENTE");
+        fs::remove_dir_all(dir).unwrap();
+        fs::remove_dir_all(altro).unwrap();
     }
 
     #[test]

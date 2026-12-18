@@ -9,6 +9,7 @@ pub mod clienti;
 pub mod configurazione;
 pub mod copie;
 pub mod cruscotto;
+pub mod dimostrazione;
 pub mod elenchi;
 pub mod esporta;
 pub mod giro;

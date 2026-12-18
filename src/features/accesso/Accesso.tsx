@@ -24,7 +24,7 @@ export function Accesso() {
       profili={utenti}
       propostoId={bloccato ? ultimo : null}
       nomeLaboratorio="Laboratorio Odontotecnico Christian"
-      avvisoProva
+      avvisoProva="Prototipo: il PIN di prova è"
       verifica={async (p, pin) =>
         utenti.find((u) => u.id === p.id)?.pin === pin
           ? { ok: true, completa: () => azioni.accedi(p.id) }
@@ -46,12 +46,16 @@ export function SchermataAccesso({
   verifica,
   nomeLaboratorio,
   avvisoProva,
+  altro,
 }: {
   profili: Profilo[]
   propostoId?: Id | null
   verifica: (p: Profilo, pin: string) => Promise<EsitoPin>
   nomeLaboratorio: string
-  avvisoProva?: boolean
+  /** Dati inventati: si scrive il PIN di prova, 1234. Il testo lo precede. */
+  avvisoProva?: string
+  /** Sotto il tastierino o l'elenco dei profili. */
+  altro?: ReactNode
 }) {
   // Con un solo profilo non c'è niente da scegliere: si va dritti al PIN.
   const iniziale = profili.find((p) => p.id === propostoId) ?? (profili.length === 1 ? profili[0] : null)
@@ -70,6 +74,7 @@ export function SchermataAccesso({
       ) : (
         <SceltaProfilo profili={profili} onScegli={setScelto} />
       )}
+      {altro}
     </CorniceAccesso>
   )
 }
@@ -186,7 +191,7 @@ function InserisciPin({
   utente: Profilo
   onIndietro?: () => void
   verifica: (p: Profilo, pin: string) => Promise<EsitoPin>
-  avvisoProva?: boolean
+  avvisoProva?: string
 }) {
   const [stato, setStato] = useState<StatoPin>('attesa')
   const [messaggio, setMessaggio] = useState('')
@@ -255,7 +260,7 @@ function InserisciPin({
 
       {avvisoProva && (
         <p className="mt-7 inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1.5 text-[0.82rem] text-amber-900 ring-1 ring-amber-200 ring-inset dark:bg-amber-400/10 dark:text-amber-200 dark:ring-amber-400/20">
-          <LockKeyhole className="size-3.5" /> Prototipo: il PIN di prova è <strong className="tabular">1234</strong>
+          <LockKeyhole className="size-3.5" /> {avvisoProva} <strong className="tabular">1234</strong>
         </p>
       )}
     </div>

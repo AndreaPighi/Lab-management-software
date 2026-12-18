@@ -49,7 +49,15 @@ export interface Calendario {
 export interface StatoAvvio {
   stato: 'pronto' | 'primo_avvio' | 'errore'
   errore: string | null
+  /** Con "errore": i dati si possono rimettere a posto da una copia di sicurezza. */
+  ripristinabile: boolean
   versione: string
+  /** Versione portatile: i dati stanno accanto al programma. */
+  portatile: boolean
+  /** Sono aperti i dati inventati della modalità dimostrativa. */
+  dimostrativo: boolean
+  /** Solo nella modalità dimostrativa: chi è già dentro, senza PIN. */
+  sessione: Sessione | null
   cartellaDati: string
   laboratorio: Laboratorio | null
   profili: Profilo[]
@@ -139,6 +147,23 @@ export interface Copia {
   /** Ora locale, es. 2026-12-16T09:30:12 */
   creataIl: string
   dimensione: number
+}
+
+/** Quanti dati ci sono, in una copia o nel programma. */
+export interface ContenutoDati {
+  clienti: number
+  pazienti: number
+  lavorazioni: number
+  ultimaLavorazione: string | null
+}
+
+export interface ConfrontoCopia {
+  copia: Copia
+  /** Versione del programma che l'ha creata. */
+  programma: string
+  contenuto: ContenutoDati
+  /** I dati di adesso; null se non si aprono. */
+  attuale: ContenutoDati | null
 }
 
 export interface DatiProfilo {
@@ -819,6 +844,8 @@ export const api = {
 
   accedi: (profiloId: Id, pin: string) => chiama<Sessione>('accedi', { profiloId, pin }),
   esci: () => chiama<void>('esci'),
+  entraInDimostrazione: () => chiama<void>('entra_in_dimostrazione'),
+  esciDaDimostrazione: () => chiama<void>('esci_da_dimostrazione'),
 
   profili: () => chiama<Profilo[]>('profili'),
   creaProfilo: (dati: DatiProfilo, pin: string) => chiama<Profilo>('crea_profilo', { dati, pin }),
@@ -848,6 +875,9 @@ export const api = {
 
   copie: () => chiama<{ cartella: string; copie: Copia[] }>('copie'),
   creaCopia: () => chiama<Copia>('crea_copia'),
+  esaminaCopia: (nomeFile: string) => chiama<ConfrontoCopia>('esamina_copia', { nomeFile }),
+  importaCopia: async (file: File) => chiama<Copia>('importa_copia', new Uint8Array(await file.arrayBuffer())),
+  ripristinaCopia: (nomeFile: string) => chiama<void>('ripristina_copia', { nomeFile }),
   apriCartella: (quale: 'dati' | 'copie') => chiama<void>('apri_cartella', { quale }),
 
   clienti: () => chiama<ClienteInElenco[]>('clienti'),

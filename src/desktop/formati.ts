@@ -13,7 +13,7 @@ export function quandoCopia(c: Copia, adesso = new Date()) {
 export const NOMI_TIPO_COPIA: Record<TipoCopia, string> = {
   automatica: 'Automatica',
   manuale: 'Fatta a mano',
-  sicurezza: 'Prima di un aggiornamento',
+  sicurezza: 'Di sicurezza',
 }
 
 export function dimensione(byte: number) {

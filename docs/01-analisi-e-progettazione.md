@@ -241,7 +241,10 @@ Le funzionalità sono divise in tre gruppi: **Versione 1** (la prima versione da
 
 #### Modalità dimostrativa
 - Una modalità separata, con dati di esempio inventati, per provare il programma senza toccare i dati reali.
-- È chiaramente segnalata da un banner e usa un database diverso.
+- È chiaramente segnalata da un banner e usa un database diverso, in una cartella a parte (§6.3).
+- Si apre da Impostazioni → Programma, oppure dalla prima schermata di un programma appena installato. Si entra come titolare; se il programma si blocca, il PIN dei profili inventati è 1234.
+- I dati si preparano al momento, intorno al giorno corrente: lavori in ritardo, consegne di oggi, giro, agenda e mesi passati per i riepiloghi. Si può cambiare e cancellare tutto.
+- Mentre è aperta, i dati veri restano chiusi. Uscendo («Torna ai dati veri») i dati inventati si cancellano e serve il PIN vero.
 
 ### 3.2 Versioni successive (concordate come "più avanti")
 
@@ -443,6 +446,7 @@ L'interfaccia parla con la logica attraverso un **contratto** (`src/api`) con du
 |---|---|
 | Installata | `C:\Users\<utente>\AppData\Local\GestionaleLab\` |
 | Portatile | cartella `dati\` accanto al programma |
+| Modalità dimostrativa | `…\Local\GestionaleLab-dimostrazione\` (portatile: `dati\dimostrazione\`), cancellata all'uscita |
 
 Contenuto:
 
@@ -709,10 +713,13 @@ Per questo resta **consigliato** proteggere l'account di Windows con una passwor
 - **Verifica:** ogni backup viene **verificato** subito dopo la creazione, con un controllo di integrità del database e dei codici di controllo.
 - **Conservazione:** le copie degli ultimi 14 giorni. Le più vecchie vengono eliminate in automatico.
 - **Ripristino guidato:**
-  1. si sceglie il file;
-  2. il programma verifica che sia integro e compatibile;
-  3. crea un backup di sicurezza dei dati attuali;
-  4. ripristina e si riavvia.
+  1. in Impostazioni → Copie di sicurezza si sceglie una copia dell'elenco; «Aggiungi da un file» ne aggiunge una portata da un altro PC;
+  2. il programma verifica che sia integra e compatibile (una copia fatta da una versione più recente si rifiuta) e mostra il confronto: lavorazioni, clienti e pazienti nella copia e adesso;
+  3. crea una copia di sicurezza dei dati attuali: se ci si ripensa, si torna indietro da lì;
+  4. sostituisce i dati, porta il database all'ultima versione e chiede di nuovo il PIN. Profili e PIN sono quelli della copia.
+
+  Se qualcosa va storto a metà, tornano i dati di prima. Può ripristinare solo il titolare.
+- **Se i dati non si aprono** (file danneggiato), il programma lo spiega e propone l'elenco delle copie già nella prima schermata. In quel caso non serve il PIN, perché non ci sono profili con cui entrare; i file danneggiati vengono messi da parte in `danneggiato-<data>\`, non cancellati.
 
 **Perché i backup non vanno nella repository GitHub** (domanda 75):
 1. I dati sanitari dei pazienti verrebbero inviati ai server di un'azienda esterna, contro il requisito "nessun invio di dati all'esterno".
@@ -783,7 +790,7 @@ Lo sviluppo procede per **moduli**. Ogni modulo si chiude con: test automatici s
 
 Il backup è già nel modulo 0: nessun dato reale deve essere inserito prima che esista un backup funzionante.
 
-**Avanzamento (18 dicembre 2026):** moduli 0, 1, 2, 3 e 4 pronti; del modulo 5 sono pronti le impostazioni complete (elenchi modificabili, agenda e orari), i campi personalizzati e l'anonimizzazione. Il modulo 4 comprende la pagina Oggi (numeri del giorno e riquadri scelti da ogni profilo), la ricerca con Ctrl+K, il riepilogo mensile per dentista (stampa A4 o PDF, Excel), le statistiche di un periodo e l'esportazione in Excel di lavorazioni e clienti. Il modulo 3 comprende il giro (consegne, ritiri e altre tappe, ordine trascinabile, percorso nelle mappe, stampa di tutti i cedolini del giorno, ritiri da registrare), le attività (tasto T, attività automatiche dalle lavorazioni sospese o affidate all'esterno), l'agenda (giorno, settimana, mese ed elenco; appuntamenti con il tasto A o selezionando una fascia; trascinamento di appuntamenti, consegne e attività) e i promemoria (notifica di Windows e avviso nel programma, controllati ogni minuto). Prossimo: modulo 5. L'installer viene creato da GitHub Actions a ogni modifica del programma (`.github/workflows/installer.yml`).
+**Avanzamento (18 dicembre 2026):** moduli 0, 1, 2, 3 e 4 pronti; del modulo 5 sono pronti le impostazioni complete (elenchi modificabili, agenda e orari), i campi personalizzati, l'anonimizzazione, il ripristino guidato e la modalità dimostrativa; restano la versione portatile e «Controlla aggiornamenti». Il modulo 4 comprende la pagina Oggi (numeri del giorno e riquadri scelti da ogni profilo), la ricerca con Ctrl+K, il riepilogo mensile per dentista (stampa A4 o PDF, Excel), le statistiche di un periodo e l'esportazione in Excel di lavorazioni e clienti. Il modulo 3 comprende il giro (consegne, ritiri e altre tappe, ordine trascinabile, percorso nelle mappe, stampa di tutti i cedolini del giorno, ritiri da registrare), le attività (tasto T, attività automatiche dalle lavorazioni sospese o affidate all'esterno), l'agenda (giorno, settimana, mese ed elenco; appuntamenti con il tasto A o selezionando una fascia; trascinamento di appuntamenti, consegne e attività) e i promemoria (notifica di Windows e avviso nel programma, controllati ogni minuto). L'installer viene creato da GitHub Actions a ogni modifica del programma (`.github/workflows/installer.yml`).
 
 **Aggiornamenti del programma:** fino al modulo 5 si aggiorna a mano, scaricando il nuovo installer da GitHub e installandolo sopra la versione precedente. I dati restano nella loro cartella; all'apertura il programma fa una copia di sicurezza e aggiorna il database da solo.
 

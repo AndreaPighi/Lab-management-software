@@ -17,7 +17,7 @@ import type { Fase } from '../../api/types'
 import { CampoTesto, IntestazionePagina, Pulsante, Puntino, Segmenti, Selezione, Vuoto } from '../../components/ui'
 import { useCreazione } from '../../features/layout/creazione-contesto'
 import { dataCompatta, oggi } from '../../lib/dates'
-import { contiene, cx, prezzo } from '../../lib/format'
+import { contiene, cx, plurale, prezzo } from '../../lib/format'
 import { usePermesso } from '../../lib/sessione'
 import { useEsporta } from '../esportazioni'
 import { useRisorsa } from '../useRisorsa'
@@ -83,12 +83,14 @@ export function ElencoLavorazioni() {
   const regola: Record<Filtro, (l: LavorazioneInElenco) => boolean> = {
     aperte: apertaOSospesa,
     ritardo: (l) => eInRitardo(l),
-    settimana: (l) => eAperta(l.fase) && parseISO(l.consegnaIl) <= fineSettimana,
+    // Come in Oggi: da oggi a domenica. Quelle dei giorni scorsi sono in «In ritardo».
+    settimana: (l) => eAperta(l.fase) && parseISO(l.consegnaIl) >= oggi() && parseISO(l.consegnaIl) <= fineSettimana,
     consegnate: (l) => l.fase === 'consegnata',
     tutte: () => true,
   }
   const filtrate = cercate.filter((l) => (statoFiltro ? l.statoId === statoFiltro : regola[filtro](l)))
   const conteggi = Object.fromEntries(FILTRI.map((f) => [f.id, tutte.filter(regola[f.id]).length])) as Record<Filtro, number>
+  const sospese = tutte.filter((l) => l.fase === 'sospesa').length
 
   if (errore && !dati) {
     return (
@@ -119,7 +121,11 @@ export function ElencoLavorazioni() {
     <div className="mx-auto max-w-[1440px] px-6 py-6">
       <IntestazionePagina
         titolo="Lavorazioni"
-        sottotitolo={`${conteggi.aperte} aperte · ${conteggi.ritardo} in ritardo`}
+        sottotitolo={[
+          `${conteggi.aperte - sospese} aperte`,
+          sospese > 0 && plurale(sospese, 'sospesa', 'sospese'),
+          `${conteggi.ritardo} in ritardo`,
+        ].filter(Boolean).join(' · ')}
         azioni={
           <>
             <Segmenti

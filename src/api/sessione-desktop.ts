@@ -41,10 +41,19 @@ export const leggiDesktop = () => stato
 
 async function ricaricaAvvio() {
   try {
-    aggiorna({ avvio: await api.statoAvvio(), erroreCaricamento: null })
+    const avvio = await api.statoAvvio()
+    aggiorna({ avvio, erroreCaricamento: null })
+    // Nella modalità dimostrativa si è già dentro: niente PIN finché non si blocca il programma.
+    if (avvio.sessione) azioniDesktop.entra(avvio.sessione)
   } catch (e) {
     aggiorna({ erroreCaricamento: messaggioErrore(e) })
   }
+}
+
+/** Riparte dalla prima schermata: quando cambiano tutti i dati, non deve restare niente di quelli di prima. */
+export function ricomincia() {
+  location.hash = '#/'
+  location.reload()
 }
 
 export const azioniDesktop = {
@@ -67,6 +76,16 @@ export const azioniDesktop = {
     aggiorna({ sessione: null, bloccato: false })
     await api.esci().catch(() => {})
     await ricaricaAvvio()
+  },
+
+  async entraInDimostrazione() {
+    await api.entraInDimostrazione()
+    ricomincia()
+  },
+
+  async esciDaDimostrazione() {
+    await api.esciDaDimostrazione()
+    ricomincia()
   },
 
   aggiornaUtente(utente: Profilo) {

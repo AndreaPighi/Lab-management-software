@@ -18,6 +18,8 @@ import { SchedaLavorazioneDesktop } from './lavorazioni/SchedaLavorazioneDesktop
 import { ElencoClienti } from './clienti/ElencoClienti'
 import { Giro } from './giro/Giro'
 import { SchedaClienteDesktop } from './clienti/SchedaClienteDesktop'
+import { ElencoCopie, useCopie } from './impostazioni/Copie'
+import { PulsanteDimostrazione } from './impostazioni/Programma'
 import { PrimoAvvio } from './PrimoAvvio'
 import { Riepiloghi } from './riepiloghi/Riepiloghi'
 
@@ -65,8 +67,20 @@ export function AppDesktop() {
 
   if (erroreCaricamento) return <SchermataProblema messaggio={erroreCaricamento} />
   if (!avvio) return <Caricamento />
-  if (avvio.stato === 'errore') return <SchermataProblema messaggio={avvio.errore ?? ''} cartella={avvio.cartellaDati} />
-  if (avvio.stato === 'primo_avvio') return <PrimoAvvio />
+  if (avvio.stato === 'errore') {
+    return (
+      <FornitoreAvvisi>
+        <SchermataProblema messaggio={avvio.errore ?? ''} cartella={avvio.cartellaDati} ripristinabile={avvio.ripristinabile} />
+      </FornitoreAvvisi>
+    )
+  }
+  if (avvio.stato === 'primo_avvio') {
+    return (
+      <FornitoreAvvisi>
+        <PrimoAvvio />
+      </FornitoreAvvisi>
+    )
+  }
 
   const nomeLaboratorio = avvio.laboratorio?.nome ?? 'Laboratorio odontotecnico'
   if (!sessione) {
@@ -76,6 +90,14 @@ export function AppDesktop() {
         profili={avvio.profili}
         propostoId={ultimo}
         nomeLaboratorio={nomeLaboratorio}
+        avvisoProva={avvio.dimostrativo ? 'Modalità dimostrativa: il PIN è' : undefined}
+        altro={
+          avvio.dimostrativo && (
+            <div className="mt-6 flex justify-center">
+              <PulsanteDimostrazione />
+            </div>
+          )
+        }
         verifica={async (p, pin) => {
           try {
             const s = await api.accedi(p.id, pin)
@@ -175,10 +197,10 @@ function Caricamento() {
   )
 }
 
-function SchermataProblema({ messaggio, cartella }: { messaggio: string; cartella?: string }) {
+function SchermataProblema({ messaggio, cartella, ripristinabile }: { messaggio: string; cartella?: string; ripristinabile?: boolean }) {
   return (
-    <div className="flex h-screen items-center justify-center bg-surface-2 px-6">
-      <div className="w-full max-w-lg rounded-2xl border border-line bg-surface p-7 shadow-card">
+    <div className="flex h-screen overflow-y-auto bg-surface-2 px-6 py-10">
+      <div className="m-auto w-full max-w-xl rounded-2xl border border-line bg-surface p-7 shadow-card">
         <div className="flex items-center gap-3">
           <span className="rounded-full bg-red-50 p-2.5 text-danger dark:bg-red-400/10">
             <AlertTriangle className="size-5" />
@@ -192,7 +214,9 @@ function SchermataProblema({ messaggio, cartella }: { messaggio: string; cartell
           </p>
         )}
         <p className="mt-3 text-[0.86rem] text-fg-3">I dati e le copie di sicurezza non sono stati toccati.</p>
-        {cartella ? (
+        {ripristinabile ? (
+          <RipristinoDopoProblema />
+        ) : cartella ? (
           <p className="mt-5 font-medium text-fg">Chiudi il programma e riaprilo. Se il messaggio torna, non cancellare niente e chiedi assistenza.</p>
         ) : (
           <Pulsante className="mt-6" variante="primario" icona={<RotateCw />} onClick={() => location.reload()}>
@@ -200,6 +224,19 @@ function SchermataProblema({ messaggio, cartella }: { messaggio: string; cartell
           </Pulsante>
         )}
       </div>
+    </div>
+  )
+}
+
+/** I dati non si aprono: si riprova oppure si torna a una copia di sicurezza. */
+function RipristinoDopoProblema() {
+  const { copie, carica } = useCopie()
+  return (
+    <div className="mt-5 flex flex-col gap-4">
+      <p className="font-medium text-fg">
+        Prima chiudi il programma e riaprilo. Se il messaggio torna, ripristina la copia più recente: la trovi qui sotto.
+      </p>
+      {copie && <ElencoCopie copie={copie} onCambiate={carica} />}
     </div>
   )
 }

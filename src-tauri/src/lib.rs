@@ -6,6 +6,7 @@ mod errore;
 mod services;
 mod stato;
 
+use std::path::PathBuf;
 use std::time::Duration;
 
 use tauri::Manager;
@@ -17,8 +18,24 @@ use stato::Stato;
 /// Le prove di sviluppo usano una cartella a parte, così non toccano mai i dati veri.
 const CARTELLA_DATI: &str = if cfg!(debug_assertions) { "GestionaleLab-sviluppo" } else { "GestionaleLab" };
 
+/// Versione portatile (docs §11): il programma si chiama "… portatile.exe" e tiene tutto nella cartella
+/// "dati" che ha accanto.
+fn cartella_portatile() -> Option<PathBuf> {
+    let programma = std::env::current_exe().ok()?;
+    let nome = programma.file_stem()?.to_string_lossy().to_lowercase();
+    if !nome.contains("portatile") {
+        return None;
+    }
+    Some(programma.parent()?.join("dati"))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    if let Some(dati) = cartella_portatile().filter(|d| d.is_dir()) {
+        // Anche i file di lavoro della finestra restano nella cartella portatile, non sul PC.
+        // SAFETY: è la prima istruzione del programma, non c'è ancora nessun altro thread.
+        unsafe { std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", dati.join("interfaccia")) };
+    }
     tauri::Builder::default()
         // Un solo programma aperto alla volta: un secondo avvio riporta in primo piano la finestra esistente.
         .plugin(tauri_plugin_single_instance::init(|app, _argomenti, _cartella| {
@@ -36,13 +53,24 @@ pub fn run() {
                 Ok(prova) if cfg!(debug_assertions) && !prova.is_empty() => prova,
                 _ => CARTELLA_DATI.to_string(),
             };
-            let cartella = app.path().local_data_dir()?.join(nome);
-            std::fs::create_dir_all(cartella.join("log"))?;
+            let portatile = cartella_portatile();
+            let (cartella, dimostrativa) = match &portatile {
+                Some(accanto) => (accanto.clone(), accanto.join("dimostrazione")),
+                None => {
+                    let locale = app.path().local_data_dir()?;
+                    (locale.join(&nome), locale.join(format!("{nome}-dimostrazione")))
+                }
+            };
+            // La cartella della versione portatile arriva con il programma: se manca, il programma lo spiega
+            // (di solito è stato aperto da dentro il file .zip) invece di crearla nel posto sbagliato.
+            let manca = portatile.is_some() && !cartella.is_dir();
+            let cartella_log = if manca { std::env::temp_dir() } else { cartella.join("log") };
+            std::fs::create_dir_all(&cartella_log)?;
 
             // Registro tecnico degli errori: senza dati dei pazienti, file piccolo che si rinnova da solo.
             let mut registro = tauri_plugin_log::Builder::new()
                 .clear_targets()
-                .target(Target::new(TargetKind::Folder { path: cartella.join("log"), file_name: Some("gestionale".into()) }))
+                .target(Target::new(TargetKind::Folder { path: cartella_log, file_name: Some("gestionale".into()) }))
                 .level(log::LevelFilter::Info)
                 .max_file_size(512 * 1024)
                 .rotation_strategy(RotationStrategy::KeepOne);
@@ -53,7 +81,7 @@ pub fn run() {
 
             let versione = app.package_info().version.to_string();
             log::info!("avvio della versione {versione}");
-            app.manage(Stato::avvia(cartella, versione));
+            app.manage(Stato::avvia(cartella, dimostrativa, versione, portatile.is_some()));
 
             // Copia automatica e pulizia del cestino degli allegati all'avvio, poi un controllo ogni ora
             // (per chi lascia il programma aperto per giorni).
@@ -104,6 +132,11 @@ pub fn run() {
             commands::riordina_elenco,
             commands::copie,
             commands::crea_copia,
+            commands::esamina_copia,
+            commands::importa_copia,
+            commands::ripristina_copia,
+            commands::entra_in_dimostrazione,
+            commands::esci_da_dimostrazione,
             commands::apri_cartella,
             commands::clienti::clienti,
             commands::clienti::scheda_cliente,

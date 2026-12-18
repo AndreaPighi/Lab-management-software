@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { NavLink, useParams } from 'react-router'
 import {
+  AppWindow,
   Building2,
   CalendarClock,
   ClipboardList,
@@ -33,9 +34,11 @@ import type { Fase, Permessi, Ruolo } from '../../api/types'
 import { azioni, useArchivio } from '../../api/mock/store'
 import { usePermesso } from '../../lib/sessione'
 import { DESKTOP } from '../../api/piattaforma'
-import { CopieDesktop, DatiDesktop, LaboratorioDesktop, ProfiliDesktop } from '../../desktop/ImpostazioniDesktop'
+import { DatiDesktop, LaboratorioDesktop, ProfiliDesktop } from '../../desktop/ImpostazioniDesktop'
 import { CalendarioDesktop } from '../../desktop/impostazioni/Calendario'
 import { CampiDesktop } from '../../desktop/impostazioni/Campi'
+import { CopieDesktop } from '../../desktop/impostazioni/Copie'
+import { ProgrammaDesktop } from '../../desktop/impostazioni/Programma'
 import { PrivacyDesktop } from '../../desktop/impostazioni/Privacy'
 import { AltriElenchiDesktop, StatiDesktop, TipologieDesktop } from '../../desktop/impostazioni/Elenchi'
 import { Logo } from '../../components/marchio'
@@ -69,17 +72,18 @@ const SEZIONI: { id: string; nome: string; icona: ReactNode; gruppo: string }[] 
   { id: 'backup', nome: 'Copie di sicurezza', icona: <HardDrive />, gruppo: 'Dati e sicurezza' },
   { id: 'privacy', nome: 'Privacy', icona: <Shield />, gruppo: 'Dati e sicurezza' },
   { id: 'dati', nome: 'Posizione dei dati', icona: <Database />, gruppo: 'Dati e sicurezza' },
+  { id: 'programma', nome: 'Programma', icona: <AppWindow />, gruppo: 'Dati e sicurezza' },
 ]
 
 /** Sezioni aperte a tutti i profili: le altre richiedono il permesso "Impostazioni". */
 const SEZIONI_LIBERE = ['aspetto']
 
 /** Nel programma desktop, le sezioni già collegate ai dati veri. Le altre arrivano con i moduli successivi. */
-const SEZIONI_DESKTOP = ['laboratorio', 'profili', 'aspetto', 'stati', 'tipologie', 'elenchi', 'campi', 'agenda', 'backup', 'privacy', 'dati']
+const SEZIONI_DESKTOP = ['laboratorio', 'profili', 'aspetto', 'stati', 'tipologie', 'elenchi', 'campi', 'agenda', 'backup', 'privacy', 'dati', 'programma']
 
 export function Impostazioni() {
   const completo = usePermesso('impostazioni')
-  const disponibili = DESKTOP ? SEZIONI.filter((x) => SEZIONI_DESKTOP.includes(x.id)) : SEZIONI.filter((x) => x.id !== 'elenchi')
+  const disponibili = DESKTOP ? SEZIONI.filter((x) => SEZIONI_DESKTOP.includes(x.id)) : SEZIONI.filter((x) => !['elenchi', 'programma'].includes(x.id))
   const visibili = completo ? disponibili : disponibili.filter((x) => SEZIONI_LIBERE.includes(x.id))
   const { sezione: richiesta } = useParams()
   const sezione = richiesta && visibili.some((x) => x.id === richiesta) ? richiesta : visibili[0].id
@@ -130,6 +134,7 @@ export function Impostazioni() {
             {sezione === 'privacy' && <PrivacyDesktop />}
             {sezione === 'backup' && <CopieDesktop />}
             {sezione === 'dati' && <DatiDesktop />}
+            {sezione === 'programma' && <ProgrammaDesktop />}
           </>
         ) : (
           <>

@@ -82,9 +82,10 @@ fn in_prova() -> bool {
 }
 
 /// La cartella Download dell'utente di Windows; se non c'è, una cartella "esportazioni" accanto ai dati.
+/// I file della modalità dimostrativa restano con i dati inventati, per non confonderli con quelli veri.
 fn cartella_esportazioni(app: &AppHandle, stato: &Stato) -> PathBuf {
-    let accanto = stato.cartella.join("esportazioni");
-    if in_prova() {
+    let accanto = stato.cartella().join("esportazioni");
+    if in_prova() || stato.dimostrativo() {
         return accanto;
     }
     app.path().download_dir().unwrap_or(accanto)
