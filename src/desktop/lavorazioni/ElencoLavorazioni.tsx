@@ -10,7 +10,7 @@ import {
   useSensors,
   type DragEndEvent,
 } from '@dnd-kit/core'
-import { ArrowDown, ArrowUp, ClipboardList, Kanban, List, Plus, Search } from 'lucide-react'
+import { ArrowDown, ArrowUp, ClipboardList, FileSpreadsheet, Kanban, List, Plus, Search } from 'lucide-react'
 import { endOfWeek, parseISO } from 'date-fns'
 import { api, type ElenchiApi, type LavorazioneInElenco, type StatoLavorazioneApi } from '../../api/desktop'
 import type { Fase } from '../../api/types'
@@ -19,6 +19,7 @@ import { useCreazione } from '../../features/layout/creazione-contesto'
 import { dataCompatta, oggi } from '../../lib/dates'
 import { contiene, cx, prezzo } from '../../lib/format'
 import { usePermesso } from '../../lib/sessione'
+import { useEsporta } from '../esportazioni'
 import { useRisorsa } from '../useRisorsa'
 import { ChipScadenza, IconaPriorita, PillolaStato } from './componenti'
 import { DialogoEsterno, DialogoSospendi, useCambiaStato } from './dialoghi'
@@ -48,6 +49,8 @@ export function ElencoLavorazioni() {
   const filtro = (FILTRI.find((f) => f.id === parametri.get('vista'))?.id ?? 'aperte') as Filtro
   const statoFiltro = parametri.get('stato') ?? ''
   const clienteId = parametri.get('cliente') ?? ''
+  const esportazione = usePermesso('riepiloghi')
+  const { esporta, inCorso } = useEsporta()
 
   const imposta = (chiave: string, valore: string) => {
     const p = new URLSearchParams(parametri)
@@ -188,6 +191,16 @@ export function ElencoLavorazioni() {
             {e.stati.filter((s) => s.attivo || s.id === statoFiltro).map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
           </Selezione>
         )}
+        {vista === 'elenco' && esportazione && (
+          <Pulsante
+            icona={<FileSpreadsheet />}
+            disabled={!filtrate.length || inCorso}
+            onClick={() => void esporta(() => api.esportaLavorazioni(ordina(e, filtrate, ordine).map((l) => l.id)))}
+            title="Esporta in Excel le lavorazioni elencate, nell'ordine della tabella"
+          >
+            Excel
+          </Pulsante>
+        )}
       </div>
 
       {vista === 'elenco' ? (
@@ -206,26 +219,29 @@ export function ElencoLavorazioni() {
 
 /* ------------------------------------------------------------------ Elenco */
 
+/** Le righe nell'ordine scelto cliccando le intestazioni (anche per l'esportazione in Excel). */
+function ordina(e: ElenchiApi, righe: LavorazioneInElenco[], ordine: Ordine) {
+  const valore = (l: LavorazioneInElenco): string | number => {
+    switch (ordine.campo) {
+      case 'codice': return l.codice
+      case 'paziente': return l.paziente ?? ''
+      case 'cliente': return l.cliente
+      case 'consegna': return l.consegnaIl + (l.consegnaOra ?? '99')
+      case 'stato': return statoDi(e, l.statoId).ordine
+      case 'prezzo': return l.totaleCent ?? 0
+    }
+  }
+  return [...righe].sort((a, b) => {
+    const x = valore(a)
+    const y = valore(b)
+    return (typeof x === 'number' ? x - (y as number) : x.localeCompare(y as string, 'it')) * ordine.verso
+  })
+}
+
 function Tabella({ e, righe, ordine, onOrdina }: { e: ElenchiApi; righe: LavorazioneInElenco[]; ordine: Ordine; onOrdina: (o: Ordine) => void }) {
   const vedePrezzi = usePermesso('prezzi')
   const naviga = useNavigate()
-  const ordinate = useMemo(() => {
-    const valore = (l: LavorazioneInElenco): string | number => {
-      switch (ordine.campo) {
-        case 'codice': return l.codice
-        case 'paziente': return l.paziente ?? ''
-        case 'cliente': return l.cliente
-        case 'consegna': return l.consegnaIl + (l.consegnaOra ?? '99')
-        case 'stato': return statoDi(e, l.statoId).ordine
-        case 'prezzo': return l.totaleCent ?? 0
-      }
-    }
-    return [...righe].sort((a, b) => {
-      const x = valore(a)
-      const y = valore(b)
-      return (typeof x === 'number' ? x - (y as number) : x.localeCompare(y as string, 'it')) * ordine.verso
-    })
-  }, [righe, ordine, e])
+  const ordinate = useMemo(() => ordina(e, righe, ordine), [righe, ordine, e])
 
   const Intestazione = ({ campo, children, destra }: { campo: Ordine['campo']; children: string; destra?: boolean }) => {
     const attivo = ordine.campo === campo

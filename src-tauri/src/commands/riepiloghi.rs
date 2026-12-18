@@ -76,9 +76,18 @@ pub struct Esportato {
     aperto: bool,
 }
 
+/// Solo in sviluppo: le prove automatiche non toccano la cartella Download e non aprono Excel.
+fn in_prova() -> bool {
+    cfg!(debug_assertions) && std::env::var("GESTIONALE_CARTELLA_PROVA").is_ok_and(|v| !v.is_empty())
+}
+
 /// La cartella Download dell'utente di Windows; se non c'è, una cartella "esportazioni" accanto ai dati.
 fn cartella_esportazioni(app: &AppHandle, stato: &Stato) -> PathBuf {
-    app.path().download_dir().unwrap_or_else(|_| stato.cartella.join("esportazioni"))
+    let accanto = stato.cartella.join("esportazioni");
+    if in_prova() {
+        return accanto;
+    }
+    app.path().download_dir().unwrap_or(accanto)
 }
 
 /// Salva il file, lo registra (senza dati dei pazienti) e prova ad aprirlo con Excel.
@@ -93,9 +102,10 @@ fn consegna(
     let cartella = cartella_esportazioni(app, stato);
     let percorso = esporta::salva(&mut libro, &cartella, nome)?;
     stato.con_db(|conn| registra(conn, Some(&s.utente.id), "esportazione", None, None, Some(cosa)))?;
-    let aperto = tauri_plugin_opener::open_path(&percorso, None::<&str>)
-        .map_err(|e| log::warn!("file esportato non aperto: {e}"))
-        .is_ok();
+    let aperto = !in_prova()
+        && tauri_plugin_opener::open_path(&percorso, None::<&str>)
+            .map_err(|e| log::warn!("file esportato non aperto: {e}"))
+            .is_ok();
     Ok(Esportato {
         nome: percorso.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
         cartella: cartella.to_string_lossy().into_owned(),

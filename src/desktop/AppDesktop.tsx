@@ -19,6 +19,7 @@ import { ElencoClienti } from './clienti/ElencoClienti'
 import { Giro } from './giro/Giro'
 import { SchedaClienteDesktop } from './clienti/SchedaClienteDesktop'
 import { PrimoAvvio } from './PrimoAvvio'
+import { Riepiloghi } from './riepiloghi/Riepiloghi'
 
 /**
  * Il programma desktop: carica lo stato dalla logica applicativa e decide cosa mostrare
@@ -104,6 +105,7 @@ export function AppDesktop() {
               <Route path="attivita" element={<ElencoAttivita />} />
               <Route path="clienti" element={<ElencoClienti />} />
               <Route path="clienti/:id" element={<SchedaClienteDesktop />} />
+              <Route path="riepiloghi" element={<Riepiloghi />} />
               <Route path="impostazioni" element={<Impostazioni />} />
               <Route path="impostazioni/:sezione" element={<Impostazioni />} />
               <Route path="*" element={<Navigate to="/" replace />} />

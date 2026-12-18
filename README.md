@@ -12,7 +12,7 @@ Funziona completamente in locale: nessun abbonamento, nessun servizio cloud obbl
 | Analisi dei requisiti | Domande e risposte sul funzionamento del laboratorio | Completata (primo giro) |
 | Fase 1 – Analisi e progettazione | [`docs/01-analisi-e-progettazione.md`](docs/01-analisi-e-progettazione.md) | In revisione |
 | Fase 2 – Progettazione dell'interfaccia | [`docs/02-interfaccia.md`](docs/02-interfaccia.md) e prototipo [`docs/prototipo/index.html`](docs/prototipo/index.html) | In revisione |
-| Fase 3 – Sviluppo | Moduli sviluppati e verificati uno alla volta (§12 del documento di progettazione) | In corso: modulo 0 (fondamenta), 1 (clienti) e 2 (lavorazioni) pronti |
+| Fase 3 – Sviluppo | Moduli sviluppati e verificati uno alla volta (§12 del documento di progettazione) | In corso: pronti i moduli 0 (fondamenta), 1 (clienti), 2 (lavorazioni), 3 (agenda, giro, attività) e 4 (pagina Oggi, ricerca, riepiloghi); prossimo il 5 (completamento) |
 | Fase 4 – Test e controllo qualità | | Da iniziare |
 | Fase 5 – Consegna | Installer `.exe`, versione portatile, manuali | Da iniziare |
 

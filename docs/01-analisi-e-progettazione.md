@@ -94,6 +94,7 @@ Le funzionalità sono divise in tre gruppi: **Versione 1** (la prima versione da
 - Indicatori: lavorazioni aperte, da consegnare questa settimana, consegnate nel mese, valore del mese, puntualità delle consegne.
 - Grafico delle consegne delle ultime settimane.
 - **Personalizzabile:** ogni utente sceglie quali riquadri vedere e in che ordine.
+- Nel programma: visibili in partenza giro di oggi, ritardi e scadenze, appuntamenti, attività e "Da sistemare" (ritiri da registrare, lavorazioni sospese o presso laboratori esterni); da accendere, se servono, consegne dei prossimi giorni, lavorazioni per stato, ricevute e consegnate, copie di sicurezza. La pagina si aggiorna da sola dopo ogni modifica, ogni due minuti e a mezzanotte. Un avviso compare solo quando serve: dati del laboratorio da completare, copie di sicurezza ferme da più di tre giorni.
 
 #### Clienti
 - Tipi di cliente: **studio dentistico** (anche cliniche e catene) e **privato**.
@@ -187,18 +188,21 @@ Le funzionalità sono divise in tre gruppi: **Versione 1** (la prima versione da
 #### Ricerca globale
 - Si apre da ogni schermata con **Ctrl+K**.
 - Trova clienti, dentisti, pazienti, lavorazioni (anche per codice), impegni e attività mentre si scrive.
-- Ignora maiuscole e accenti.
+- Ignora maiuscole e accenti e cerca ogni parola scritta ("verdi corona" trova le corone dello Studio Verdi).
+- Dal risultato si va alla scheda; un appuntamento apre l'agenda sul suo giorno, con il dettaglio; un'attività apre la sua finestra.
 - Ogni elenco ha inoltre filtri avanzati propri.
 
 #### Riepiloghi e statistiche
-- **Riepilogo mensile per dentista**: le lavorazioni consegnate nel mese con prezzo e totale, da cui preparare la fattura. Si può esportare in **PDF** ed **Excel**.
+- **Riepilogo mensile per dentista**: le lavorazioni consegnate nel mese con prezzo e totale, da cui preparare la fattura. Si stampa su A4 (anche come **PDF**, con "Salva come PDF" di Windows), tutto insieme, un dentista per foglio o un dentista solo, con o senza prezzi; si esporta in **Excel**.
 - Statistiche:
   - lavorazioni per mese, per tipologia e per studio o dentista;
   - valore mensile;
   - puntualità delle consegne;
   - tempo medio dalla ricezione alla consegna;
   - rifacimenti e relativi motivi.
-- Esportazione degli elenchi in **CSV/Excel**.
+- Esportazione in **Excel** degli elenchi delle lavorazioni e dei clienti, così come sono filtrati e ordinati a video.
+- I file Excel vanno nella cartella Download di Windows, senza mai sovrascriverne uno, e si aprono da soli; il registro annota solo quante righe sono state esportate, mai i dati dei pazienti.
+- Riepiloghi, statistiche ed esportazioni richiedono il permesso "Riepiloghi"; gli importi compaiono solo a chi ha il permesso "Prezzi".
 
 #### Impostazioni
 - Dati del laboratorio (nome, indirizzo, logo), utilizzati nell'intestazione e nei documenti stampati.
@@ -320,7 +324,7 @@ L'ordine delle tappe si cambia trascinandole. Un pulsante apre il percorso nelle
 
 1. Si apre **Riepiloghi → Riepilogo mensile** e si sceglie il mese.
 2. Il programma elenca, **per ogni dentista**, le lavorazioni *consegnate* nel mese con codice, data, paziente, descrizione e prezzo, e il totale.
-3. Si esporta in PDF o Excel, per uso interno o per preparare la fattura nel programma delle fatture.
+3. Si stampa (o si salva come PDF) o si esporta in Excel, per uso interno, da consegnare a ogni dentista o per preparare la fattura nel programma delle fatture.
 
 ### 4.6 Appuntamenti
 
@@ -506,7 +510,7 @@ Il programma si apre in **una sola istanza**: un secondo avvio porta in primo pi
 | Date | date-fns con lingua italiana | Formati italiani (16/12/2026, 14:30), settimana da lunedì |
 | Grafici | Componenti SVG leggeri realizzati per il progetto | Pochi grafici semplici: evitare librerie pesanti |
 | Logica | Rust: rusqlite (SQLite incluso), serde, uuid, chrono, thiserror | Affidabile, veloce, errori gestiti in modo esplicito |
-| Esportazioni | rust_xlsxwriter (Excel), csv, stampa in PDF tramite il motore di Windows | Formati standard |
+| Esportazioni | rust_xlsxwriter (Excel), stampa in PDF tramite il motore di Windows | Formati standard |
 | Funzioni desktop | Plugin Tauri: dialoghi dei file, notifiche, apertura di collegamenti, istanza singola, stato della finestra | Solo le funzioni necessarie, ognuna con permesso esplicito |
 
 ---
@@ -602,7 +606,8 @@ erDiagram
 | Tabella | Contenuto |
 |---|---|
 | `audit_log` | Registro delle modifiche: chi, cosa, quando. I dati identificativi dei pazienti non vengono copiati nel registro. |
-| `search_index` | Indice di ricerca a testo libero (SQLite FTS5), indifferente ad accenti e maiuscole |
+
+La ricerca globale non usa un indice separato: confronta i testi con la funzione `normalizza()` registrata nel database (minuscole, senza accenti, punteggiatura come spazi), la stessa usata dal programma. Con i volumi di un laboratorio è immediata e non c'è un indice da tenere allineato.
 
 ### 8.4 Regole di integrità
 
@@ -761,7 +766,7 @@ Lo sviluppo procede per **moduli**. Ogni modulo si chiude con: test automatici s
 
 Il backup è già nel modulo 0: nessun dato reale deve essere inserito prima che esista un backup funzionante.
 
-**Avanzamento (18 dicembre 2026):** moduli 0, 1, 2 e 3 pronti. Il modulo 3 comprende il giro (consegne, ritiri e altre tappe, ordine trascinabile, percorso nelle mappe, stampa di tutti i cedolini del giorno, ritiri da registrare), le attività (tasto T, attività automatiche dalle lavorazioni sospese o affidate all'esterno), l'agenda (giorno, settimana, mese ed elenco; appuntamenti con il tasto A o selezionando una fascia; trascinamento di appuntamenti, consegne e attività) e i promemoria (notifica di Windows e avviso nel programma, controllati ogni minuto). Prossimo: modulo 4. L'installer viene creato da GitHub Actions a ogni modifica del programma (`.github/workflows/installer.yml`).
+**Avanzamento (18 dicembre 2026):** moduli 0, 1, 2, 3 e 4 pronti. Il modulo 4 comprende la pagina Oggi (numeri del giorno e riquadri scelti da ogni profilo), la ricerca con Ctrl+K, il riepilogo mensile per dentista (stampa A4 o PDF, Excel), le statistiche di un periodo e l'esportazione in Excel di lavorazioni e clienti. Il modulo 3 comprende il giro (consegne, ritiri e altre tappe, ordine trascinabile, percorso nelle mappe, stampa di tutti i cedolini del giorno, ritiri da registrare), le attività (tasto T, attività automatiche dalle lavorazioni sospese o affidate all'esterno), l'agenda (giorno, settimana, mese ed elenco; appuntamenti con il tasto A o selezionando una fascia; trascinamento di appuntamenti, consegne e attività) e i promemoria (notifica di Windows e avviso nel programma, controllati ogni minuto). Prossimo: modulo 5. L'installer viene creato da GitHub Actions a ogni modifica del programma (`.github/workflows/installer.yml`).
 
 **Aggiornamenti del programma:** fino al modulo 5 si aggiorna a mano, scaricando il nuovo installer da GitHub e installandolo sopra la versione precedente. I dati restano nella loro cartella; all'apertura il programma fa una copia di sicurezza e aggiorna il database da solo.
 

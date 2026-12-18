@@ -342,4 +342,19 @@ body {
   .area-stampa .cedolino:last-child {
     break-after: auto;
   }
+  /* Riepilogo mensile: ogni dentista su un foglio nuovo (se scelto), righe mai spezzate a metà. */
+  .riepilogo-carta .salto-pagina {
+    break-before: page;
+  }
+  .riepilogo-carta .riga-stampa {
+    break-inside: avoid;
+  }
+}
+@media screen {
+  /* Nell'anteprima il salto di pagina si vede come una linea tratteggiata. */
+  .riepilogo-carta .salto-pagina {
+    margin-top: 1.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px dashed #c4cad3;
+  }
 }

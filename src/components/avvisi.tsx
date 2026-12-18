@@ -11,6 +11,8 @@ interface Avviso {
   testo: string
   tipo: 'successo' | 'info' | 'errore'
   annulla?: () => void
+  /** Un'azione diversa da "Annulla", es. "Mostra nella cartella". */
+  azione?: { etichetta: string; fai: () => void }
   /** Millisecondi prima che sparisca, se diversi dal solito. */
   durata?: number
 }
@@ -30,7 +32,7 @@ export function FornitoreAvvisi({ children }: { children: ReactNode }) {
     (a: Omit<Avviso, 'id'>) => {
       const id = ++progressivo
       setAvvisi((prec) => [...prec.slice(-2), { ...a, id }])
-      setTimeout(() => chiudi(id), a.durata ?? (a.annulla || a.tipo === 'errore' ? 7000 : 4000))
+      setTimeout(() => chiudi(id), a.durata ?? (a.annulla || a.azione || a.tipo === 'errore' ? 7000 : 4000))
     },
     [chiudi],
   )
@@ -52,6 +54,18 @@ export function FornitoreAvvisi({ children }: { children: ReactNode }) {
               <Info className="size-[18px] shrink-0 text-blue-600 dark:text-blue-400" aria-hidden="true" />
             )}
             <p className="min-w-0 flex-1 text-[0.9rem] text-fg">{a.testo}</p>
+            {a.azione && (
+              <button
+                type="button"
+                onClick={() => {
+                  a.azione?.fai()
+                  chiudi(a.id)
+                }}
+                className="shrink-0 rounded-md px-2 py-1 text-[0.86rem] font-semibold whitespace-nowrap text-accent-soft-fg hover:bg-accent-soft"
+              >
+                {a.azione.etichetta}
+              </button>
+            )}
             {a.annulla && (
               <button
                 type="button"

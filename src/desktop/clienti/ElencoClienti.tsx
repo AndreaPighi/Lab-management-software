@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Phone, Plus, Search, Users } from 'lucide-react'
+import { FileSpreadsheet, Phone, Plus, Search, Users } from 'lucide-react'
 import { api, type ClienteInElenco } from '../../api/desktop'
 import { CampoTesto, IntestazionePagina, Monogramma, Pulsante, Segmenti, Selezione, Vuoto } from '../../components/ui'
 import { contiene, cx, plurale } from '../../lib/format'
+import { usePermesso } from '../../lib/sessione'
+import { useEsporta } from '../esportazioni'
 import { useRisorsa } from '../useRisorsa'
 import { DialogoCliente } from './dialoghi'
 
@@ -18,6 +20,8 @@ export function ElencoClienti() {
   const [archiviati, setArchiviati] = useState(false)
   const [etichetta, setEtichetta] = useState('')
   const [nuovo, setNuovo] = useState(false)
+  const esportazione = usePermesso('riepiloghi')
+  const { esporta, inCorso } = useEsporta()
 
   const etichette = useMemo(() => [...new Set((clienti ?? []).flatMap((c) => c.etichette))].sort((a, b) => a.localeCompare(b, 'it')), [clienti])
   const attivi = (clienti ?? []).filter((c) => !c.archiviato)
@@ -87,6 +91,16 @@ export function ElencoClienti() {
               <button type="button" onClick={() => setArchiviati((a) => !a)} className="rounded-lg px-2.5 py-1.5 text-[0.88rem] font-medium text-fg-3 hover:bg-surface-3 hover:text-fg">
                 {archiviati ? '← Torna ai clienti attivi' : `Archiviati (${quantiArchiviati})`}
               </button>
+            )}
+            {esportazione && (
+              <Pulsante
+                icona={<FileSpreadsheet />}
+                disabled={!elenco.length || inCorso}
+                onClick={() => void esporta(() => api.esportaClienti(elenco.map((c) => c.id)))}
+                title="Esporta in Excel i clienti elencati"
+              >
+                Excel
+              </Pulsante>
             )}
           </div>
 
