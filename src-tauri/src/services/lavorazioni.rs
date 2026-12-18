@@ -230,6 +230,14 @@ pub struct LavorazioneInElenco {
     pub sollecitare_il: Option<String>,
 }
 
+/// Per il menu laterale: lavorazioni aperte (sospese escluse) e quante sono già in ritardo.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Conteggi {
+    pub aperte: i64,
+    pub in_ritardo: i64,
+}
+
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct FiltroLavorazioni {
@@ -483,6 +491,19 @@ pub fn elenco(conn: &Connection, filtro: &FiltroLavorazioni, vede_prezzi: bool) 
         elenco.push(l);
     }
     Ok(elenco)
+}
+
+/// In ritardo: aperta e con la consegna già passata (oggi conta l'orario, se indicato).
+pub fn conteggi(conn: &Connection, oggi: NaiveDate, ora: NaiveTime) -> Risultato<Conteggi> {
+    let oggi = oggi.format(FORMATO_DATA).to_string();
+    let ora = ora.format("%H:%M").to_string();
+    Ok(conn.query_row(
+        "SELECT COUNT(*), COALESCE(SUM(j.due_on < ?1 OR (j.due_on = ?1 AND j.due_time IS NOT NULL AND j.due_time < ?2)), 0)
+         FROM jobs j JOIN job_statuses s ON s.id = j.status_id
+         WHERE s.phase IN ('to_start', 'in_progress', 'try_in', 'external', 'ready')",
+        params![oggi, ora],
+        |r| Ok(Conteggi { aperte: r.get(0)?, in_ritardo: r.get(1)? }),
+    )?)
 }
 
 /* ------------------------------------------------------------------ Codice */
@@ -1166,6 +1187,29 @@ mod test {
         assert!(s[2].nota.starts_with("Attesa impronta"));
         assert_eq!(s[8].nota, "Consegna spostata dal 23/12/2026 al 24/12/2026. Richiesto dal dentista");
         assert_eq!(s[8].da_stato_id, Some(s[8].a_stato_id.clone()));
+    }
+
+    #[test]
+    fn conteggi_aperte_e_in_ritardo() {
+        let conn = in_memoria();
+        let (titolare, _) = sessioni(&conn);
+        let (c, k) = studio(&conn, &titolare, "Studio Rossi");
+        let ora = |s: &str| NaiveTime::parse_from_str(s, "%H:%M").unwrap();
+        // Consegna il 23/12 entro le 12:00.
+        let l = salva(&conn, None, &lavoro(&c, Some(&k)), &titolare).unwrap();
+        salva(&conn, None, &DatiLavorazione { consegna_ora: None, ..lavoro(&c, Some(&k)) }, &titolare).unwrap();
+
+        let n = conteggi(&conn, giorno("2026-12-22"), ora("18:00")).unwrap();
+        assert_eq!((n.aperte, n.in_ritardo), (2, 0));
+        // Il giorno della consegna conta l'orario; senza orario, c'è tempo fino a sera.
+        let n = conteggi(&conn, giorno("2026-12-23"), ora("12:30")).unwrap();
+        assert_eq!((n.aperte, n.in_ritardo), (2, 1));
+        let n = conteggi(&conn, giorno("2026-12-24"), ora("08:00")).unwrap();
+        assert_eq!(n.in_ritardo, 2);
+        // Le consegnate non contano.
+        cambia_stato(&conn, &l.id, &DatiCambioStato { stato_id: "st-consegnata".into(), ..Default::default() }, &titolare, giorno("2026-12-23")).unwrap();
+        let n = conteggi(&conn, giorno("2026-12-24"), ora("08:00")).unwrap();
+        assert_eq!((n.aperte, n.in_ritardo), (1, 1));
     }
 
     #[test]

@@ -35,9 +35,10 @@ import { useTema, type Tema } from '../../lib/tema'
 import { cx } from '../../lib/format'
 import { bloccaProgramma, esciDalProfilo, usePermesso, useUtente } from '../../lib/sessione'
 import { Marchio } from '../../components/marchio'
-import { useCreazione } from './creazione'
+import { useCreazione } from './creazione-contesto'
 import { RicercaGlobale } from './RicercaGlobale'
 import { DialogoPin } from '../../desktop/ImpostazioniDesktop'
+import { useConteggiDesktop } from '../../desktop/conteggi'
 
 function useConteggi() {
   return useArchivio((s) => {
@@ -52,7 +53,7 @@ function useConteggi() {
 }
 
 /** Nel programma desktop, le sezioni già costruite. Le altre si vedono nel menu ma non si aprono ancora. */
-const SEZIONI_PRONTE = ['/', '/clienti', '/impostazioni']
+const SEZIONI_PRONTE = ['/', '/lavorazioni', '/clienti', '/impostazioni']
 
 function VoceNavigazione({
   a,
@@ -187,7 +188,8 @@ function MenuProfilo({ ridotto }: { ridotto: boolean }) {
 }
 
 export function Struttura() {
-  const conteggi = JSON.parse(useConteggi()) as Record<string, number>
+  // DESKTOP non cambia mai durante l'esecuzione: l'ordine degli hook resta stabile.
+  const conteggi = DESKTOP ? useConteggiDesktop() : (JSON.parse(useConteggi()) as Record<string, number>)
   const crea = useCreazione()
   const luogo = useLocation()
   const vedeRiepiloghi = usePermesso('riepiloghi')

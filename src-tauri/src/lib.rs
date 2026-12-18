@@ -96,6 +96,7 @@ pub fn run() {
             commands::clienti::elimina_comunicazione,
             commands::lavorazioni::elenchi_lavorazioni,
             commands::lavorazioni::lavorazioni,
+            commands::lavorazioni::conteggi_lavorazioni,
             commands::lavorazioni::scheda_lavorazione,
             commands::lavorazioni::prossimo_codice,
             commands::lavorazioni::salva_lavorazione,

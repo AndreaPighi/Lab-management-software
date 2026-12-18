@@ -8,7 +8,6 @@ import { AlertTriangle, Trash2, X } from 'lucide-react'
 import { format } from 'date-fns'
 import {
   api,
-  ErroreApi,
   messaggioErrore,
   type Canale,
   type ClienteApi,
@@ -26,19 +25,8 @@ import { Dialogo } from '../../components/dialogo'
 import { AreaTesto, Campo, CampoTesto, Interruttore, Pulsante, Segmenti, Selezione } from '../../components/ui'
 import { cx } from '../../lib/format'
 import { usePermesso } from '../../lib/sessione'
+import { ErroreGenerale, smista, type Errori } from '../errori'
 
-type Errori = Record<string, string | undefined>
-
-/** Se l'errore riguarda un campo (per codice), va sotto quel campo; altrimenti in fondo alla finestra. */
-function smista(e: unknown, campi: Record<string, string>, setErrori: (e: Errori) => void, setGenerale: (m: string) => void) {
-  const campo = e instanceof ErroreApi ? campi[e.codice] : undefined
-  if (campo) setErrori({ [campo]: messaggioErrore(e) })
-  else setGenerale(messaggioErrore(e))
-}
-
-function ErroreGenerale({ testo }: { testo: string }) {
-  return testo ? <p className="text-[0.9rem] font-medium text-danger" role="alert">{testo}</p> : null
-}
 
 /** Primo clic: chiede conferma. Secondo clic (entro qualche secondo): esegue. */
 export function PulsanteConferma({ children, onConferma, disabled }: { children: ReactNode; onConferma: () => void; disabled?: boolean }) {
@@ -473,6 +461,7 @@ export function DialogoComunicazione({
   contatti,
   contattoIniziale,
   canaleIniziale = 'telefono',
+  lavorazione,
   onChiudi,
   onSalvato,
 }: {
@@ -480,6 +469,8 @@ export function DialogoComunicazione({
   contatti: ContattoApi[]
   contattoIniziale?: string
   canaleIniziale?: Canale
+  /** La lavorazione a cui si riferisce, se la comunicazione si registra dalla sua scheda. */
+  lavorazione?: { id: string; codice: string }
   onChiudi: () => void
   onSalvato: (c: ComunicazioneApi) => void
 }) {
@@ -496,7 +487,7 @@ export function DialogoComunicazione({
     e.preventDefault()
     setInvio(true)
     try {
-      const c = await api.registraComunicazione(clienteId, { contattoId: chi || null, canale, quando: altroMomento ? quando : null, testo })
+      const c = await api.registraComunicazione(clienteId, { contattoId: chi || null, canale, quando: altroMomento ? quando : null, testo, lavorazioneId: lavorazione?.id ?? null })
       avviso({ tipo: 'successo', testo: 'Comunicazione registrata' })
       onSalvato(c)
       onChiudi()
@@ -511,7 +502,7 @@ export function DialogoComunicazione({
       aperto
       onChiudi={onChiudi}
       titolo="Registra una comunicazione"
-      descrizione="Una riga basta: resta nello storico del cliente."
+      descrizione={lavorazione ? `Una riga basta: resta nello storico del cliente e della lavorazione ${lavorazione.codice}.` : 'Una riga basta: resta nello storico del cliente.'}
       piede={
         <>
           <Pulsante variante="fantasma" onClick={onChiudi}>Annulla</Pulsante>

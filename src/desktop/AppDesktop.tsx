@@ -8,9 +8,11 @@ import { Logo } from '../components/marchio'
 import { Pulsante } from '../components/ui'
 import { SchermataAccesso } from '../features/accesso/Accesso'
 import { Impostazioni } from '../features/impostazioni/Impostazioni'
-import { FornitoreCreazione } from '../features/layout/creazione'
 import { Struttura } from '../features/layout/Struttura'
 import { Benvenuto } from './Benvenuto'
+import { FornitoreCreazioneDesktop } from './CreazioneDesktop'
+import { ElencoLavorazioni } from './lavorazioni/ElencoLavorazioni'
+import { SchedaLavorazioneDesktop } from './lavorazioni/SchedaLavorazioneDesktop'
 import { ElencoClienti } from './clienti/ElencoClienti'
 import { SchedaClienteDesktop } from './clienti/SchedaClienteDesktop'
 import { PrimoAvvio } from './PrimoAvvio'
@@ -64,10 +66,12 @@ export function AppDesktop() {
     <HashRouter>
       <BloccoAutomatico minuti={avvio.preferenze?.bloccoMinuti ?? 15} />
       <FornitoreAvvisi>
-        <FornitoreCreazione>
+        <FornitoreCreazioneDesktop>
           <Routes>
             <Route element={<Struttura />}>
               <Route index element={<Benvenuto />} />
+              <Route path="lavorazioni" element={<ElencoLavorazioni />} />
+              <Route path="lavorazioni/:id" element={<SchedaLavorazioneDesktop />} />
               <Route path="clienti" element={<ElencoClienti />} />
               <Route path="clienti/:id" element={<SchedaClienteDesktop />} />
               <Route path="impostazioni" element={<Impostazioni />} />
@@ -75,7 +79,7 @@ export function AppDesktop() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>
-        </FornitoreCreazione>
+        </FornitoreCreazioneDesktop>
       </FornitoreAvvisi>
     </HashRouter>
   )

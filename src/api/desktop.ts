@@ -4,7 +4,7 @@
  * L'interfaccia non accede mai direttamente al database (docs §6.1).
  */
 import { invoke } from '@tauri-apps/api/core'
-import type { Id, Permessi, Profilo, Ruolo } from './types'
+import type { Fase, Id, Permessi, Profilo, Ruolo, Tono } from './types'
 
 export interface Laboratorio {
   nome: string
@@ -144,12 +144,225 @@ export interface ComunicazioneApi {
   quando: string
   testo: string
   autore: string | null
+  lavorazioneId: Id | null
+  /** Codice della lavorazione collegata, es. 2026-0001. */
+  lavorazione: string | null
+}
+
+export interface DatiComunicazione {
+  contattoId: Id | null
+  canale: Canale
+  quando: string | null
+  testo: string
+  lavorazioneId?: Id | null
 }
 
 export interface SchedaClienteApi {
   cliente: ClienteApi
   contatti: ContattoApi[]
   pazienti: PazienteApi[]
+  comunicazioni: ComunicazioneApi[]
+}
+
+/* ------------------------------------------------------------------ Lavorazioni */
+
+export interface StatoLavorazioneApi {
+  id: Id
+  nome: string
+  fase: Fase
+  tono: Tono
+  ordine: number
+  attivo: boolean
+}
+
+export interface PrioritaApi {
+  id: Id
+  nome: string
+  livello: number
+  tono: Tono
+  predefinita: boolean
+}
+
+export interface CategoriaApi {
+  id: Id
+  nome: string
+  tono: Tono
+}
+
+export interface TipologiaApi {
+  id: Id
+  categoriaId: Id
+  nome: string
+  /** Vero: si scelgono gli elementi dentali; falso: si indica l'arcata. */
+  perElementi: boolean
+  attiva: boolean
+}
+
+export interface LaboratorioEsternoApi {
+  id: Id
+  nome: string
+  telefono: string
+  email: string
+  indirizzo: string
+  note: string
+  attivo: boolean
+}
+
+export type DatiLaboratorioEsterno = Omit<LaboratorioEsternoApi, 'id'>
+
+export interface ElenchiApi {
+  stati: StatoLavorazioneApi[]
+  priorita: PrioritaApi[]
+  categorie: CategoriaApi[]
+  tipologie: TipologiaApi[]
+  materiali: string[]
+  colori: string[]
+  materialeRicevuto: { nome: string; daRestituire: boolean }[]
+  motiviRifacimento: string[]
+  laboratoriEsterni: LaboratorioEsternoApi[]
+}
+
+export type Arcata = 'superiore' | 'inferiore' | 'entrambe'
+
+export interface VoceApi {
+  id: Id
+  tipologiaId: Id
+  elementi: number[]
+  arcata: Arcata | null
+  materiale: string
+  colore: string
+  quantita: number
+  /** Assente per chi non può vedere i prezzi. */
+  prezzoCent: number | null
+  note: string
+}
+
+export interface DatiVoce {
+  id?: Id | null
+  tipologiaId: Id
+  elementi: number[]
+  arcata: Arcata | null
+  materiale: string
+  colore: string
+  quantita?: number | null
+  prezzoCent?: number | null
+  note: string
+}
+
+export interface MaterialeRicevutoApi {
+  id: Id
+  nome: string
+  daRestituire: boolean
+  restituitoIl: string | null
+}
+
+export interface LavorazioneApi {
+  id: Id
+  codice: string
+  clienteId: Id
+  prescrittoreId: Id | null
+  pazienteId: Id | null
+  etaPaziente: number | null
+  ricevutaIl: string
+  consegnaIl: string
+  consegnaOra: string | null
+  statoId: Id
+  fase: Fase
+  prioritaId: Id
+  descrizione: string
+  note: string
+  voci: VoceApi[]
+  materiale: MaterialeRicevutoApi[]
+  totaleCent: number | null
+  esterno: { laboratorioId: Id; laboratorio: string; inviataIl: string | null; rientroPrevisto: string | null; rientrataIl: string | null } | null
+  rifacimentoDi: Id | null
+  motivoRifacimento: string | null
+  sospensione: { motivo: string; sollecitareIl: string | null } | null
+  /** Istante UTC della consegna effettiva. */
+  consegnataIl: string | null
+  creataIl: string
+}
+
+export interface DatiLavorazione {
+  clienteId: Id
+  prescrittoreId: Id | null
+  pazienteId: Id | null
+  nuovoPaziente: DatiPaziente | null
+  etaPaziente: number | null
+  ricevutaIl: string
+  consegnaIl: string
+  consegnaOra: string | null
+  prioritaId: Id | null
+  descrizione: string
+  note: string
+  voci: DatiVoce[]
+  materiale: { id?: Id | null; nome: string; daRestituire: boolean }[]
+}
+
+export interface DatiCambioStato {
+  statoId: Id
+  nota?: string
+  motivo?: string
+  sollecitareIl?: string | null
+  laboratorioId?: Id | null
+  rientroPrevisto?: string | null
+}
+
+export interface EventoStorico {
+  id: Id
+  daStatoId: Id | null
+  aStatoId: Id
+  /** Istante UTC. */
+  quando: string
+  autore: string | null
+  nota: string
+}
+
+export interface VoceBreve {
+  tipologiaId: Id
+  elementi: number[]
+  arcata: Arcata | null
+}
+
+export interface LavorazioneInElenco {
+  id: Id
+  codice: string
+  clienteId: Id
+  cliente: string
+  clienteTipo: TipoCliente
+  dentista: string | null
+  paziente: string | null
+  etaPaziente: number | null
+  ricevutaIl: string
+  consegnaIl: string
+  consegnaOra: string | null
+  statoId: Id
+  fase: Fase
+  prioritaId: Id
+  voci: VoceBreve[]
+  totaleCent: number | null
+  rifacimento: boolean
+  daRestituire: boolean
+  consegnataIl: string | null
+  sollecitareIl: string | null
+}
+
+export interface Collegata {
+  id: Id
+  codice: string
+  motivo: string | null
+  statoId: Id | null
+}
+
+export interface SchedaLavorazioneApi {
+  lavorazione: LavorazioneApi
+  storico: EventoStorico[]
+  cliente: ClienteApi
+  contatti: ContattoApi[]
+  dentista: ContattoApi | null
+  paziente: PazienteApi | null
+  originale: Collegata | null
+  rifacimenti: Collegata[]
   comunicazioni: ComunicazioneApi[]
 }
 
@@ -216,7 +429,22 @@ export const api = {
   pazientiSimili: (clienteId: Id, nome: string, cognome: string, escluso?: Id) =>
     chiama<PazienteApi[]>('pazienti_simili', { clienteId, nome, cognome, escluso: escluso ?? null }),
   eliminaPaziente: (id: Id) => chiama<void>('elimina_paziente', { id }),
-  registraComunicazione: (clienteId: Id, dati: { contattoId: Id | null; canale: Canale; quando: string | null; testo: string }) =>
-    chiama<ComunicazioneApi>('registra_comunicazione', { clienteId, dati }),
+  registraComunicazione: (clienteId: Id, dati: DatiComunicazione) => chiama<ComunicazioneApi>('registra_comunicazione', { clienteId, dati }),
   eliminaComunicazione: (id: Id) => chiama<void>('elimina_comunicazione', { id }),
+
+  elenchiLavorazioni: () => chiama<ElenchiApi>('elenchi_lavorazioni'),
+  lavorazioni: (filtro?: { clienteId?: Id; pazienteId?: Id }) => chiama<LavorazioneInElenco[]>('lavorazioni', { filtro: filtro ?? null }),
+  conteggiLavorazioni: () => chiama<{ aperte: number; inRitardo: number }>('conteggi_lavorazioni'),
+  schedaLavorazione: (id: Id) => chiama<SchedaLavorazioneApi>('scheda_lavorazione', { id }),
+  prossimoCodice: (ricevutaIl: string | null) => chiama<string>('prossimo_codice', { ricevutaIl }),
+  salvaLavorazione: (id: Id | null, dati: DatiLavorazione) => chiama<LavorazioneApi>('salva_lavorazione', { id, dati }),
+  cambiaStato: (id: Id, dati: DatiCambioStato) => chiama<LavorazioneApi>('cambia_stato_lavorazione', { id, dati }),
+  spostaConsegna: (id: Id, consegnaIl: string, consegnaOra: string | null, motivo: string) =>
+    chiama<LavorazioneApi>('sposta_consegna', { id, consegnaIl, consegnaOra, motivo }),
+  segnaRestituito: (materialeId: Id, restituito: boolean) => chiama<LavorazioneApi>('segna_restituito', { materialeId, restituito }),
+  creaRifacimento: (id: Id, motivo: string, gratuito: boolean, consegnaIl: string) =>
+    chiama<LavorazioneApi>('crea_rifacimento', { id, motivo, gratuito, consegnaIl }),
+  eliminaLavorazione: (id: Id, conferma: string) => chiama<void>('elimina_lavorazione', { id, conferma }),
+  salvaLaboratorioEsterno: (id: Id | null, dati: DatiLaboratorioEsterno) =>
+    chiama<LaboratorioEsternoApi>('salva_laboratorio_esterno', { id, dati }),
 }

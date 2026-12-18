@@ -13,12 +13,8 @@ import { aISO, eLavorativo, oggi, traGiorni } from '../../lib/dates'
 import { contiene, cx, prezzo } from '../../lib/format'
 import { SchemaArcata } from './SchemaArcata'
 import { usePermesso } from '../../lib/sessione'
+import type { Precompilazione } from '../layout/creazione-contesto'
 
-export interface Precompilazione {
-  clienteId?: string
-  prescrittoreId?: string
-  daRitiroId?: string
-}
 
 /** Le tipologie su arcata intera (protesi mobili, bite…) non richiedono la scelta degli elementi. */
 export const usaElementi = (tipologiaId: string) => {

@@ -4,6 +4,7 @@ import {
   Archive,
   ArchiveRestore,
   ArrowLeft,
+  ClipboardList,
   Info,
   Mail,
   MapPin,
@@ -17,7 +18,7 @@ import {
   UserRound,
   Users,
 } from 'lucide-react'
-import { api, messaggioErrore, type Canale, type ComunicazioneApi, type ContattoApi, type PazienteApi, type RuoloContatto } from '../../api/desktop'
+import { api, messaggioErrore, type Canale, type ComunicazioneApi, type ContattoApi, type LavorazioneInElenco, type PazienteApi, type RuoloContatto } from '../../api/desktop'
 import { useAvviso } from '../../components/avvisi'
 import { Menu, SeparatoreMenu, VoceMenu } from '../../components/dialogo'
 import { Avatar, CampoTesto, Monogramma, Pulsante, PulsanteIcona, Scheda, Suggerimento, Vuoto } from '../../components/ui'
@@ -25,6 +26,9 @@ import { fmt, maiuscolaIniziale } from '../../lib/dates'
 import { contiene, cx, plurale } from '../../lib/format'
 import { usePermesso } from '../../lib/sessione'
 import { apri, indirizzoCompleto, linkEmail, linkMappa, linkWhatsapp, numeroWhatsapp } from '../collegamenti'
+import { useCreazione } from '../../features/layout/creazione-contesto'
+import { RigaLavorazione } from '../lavorazioni/componenti'
+import { eAperta, useElenchi } from '../lavorazioni/elenchi'
 import { useRisorsa } from '../useRisorsa'
 import {
   DialogoCliente,
@@ -53,6 +57,7 @@ export function SchedaClienteDesktop() {
   const avviso = useAvviso()
   const puoEliminare = usePermesso('eliminazioni')
   const { dati, errore, ricarica } = useRisorsa(() => api.schedaCliente(id), [id])
+  const lavori = useRisorsa(() => api.lavorazioni({ clienteId: id }), [id])
   const [linguetta, setLinguetta] = useState<Linguetta>('panoramica')
   const [finestra, setFinestra] = useState<Finestra | null>(null)
 
@@ -182,7 +187,7 @@ export function SchedaClienteDesktop() {
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
           <div className="flex min-w-0 flex-col gap-5">
             <Contatti studio={studio} contatti={contatti} onApri={(k) => setFinestra({ tipo: 'contatto', contatto: k })} onNuovo={(ruolo) => setFinestra({ tipo: 'contatto', contatto: null, ruolo })} />
-            <p className="px-1 text-[0.86rem] text-fg-3">Lavorazioni, appuntamenti e attività di questo cliente compariranno qui con i prossimi aggiornamenti.</p>
+            <LavorazioniCliente clienteId={c.id} archiviato={!!c.archiviatoIl} elenco={lavori.dati} />
           </div>
           <div className="flex flex-col gap-5">
             <Comunicazioni
@@ -253,6 +258,45 @@ export function SchedaClienteDesktop() {
         />
       )}
     </div>
+  )
+}
+
+/* ------------------------------------------------------------------ Lavorazioni del cliente */
+
+function LavorazioniCliente({ clienteId, archiviato, elenco }: { clienteId: string; archiviato: boolean; elenco: LavorazioneInElenco[] | null }) {
+  const e = useElenchi()
+  const crea = useCreazione()
+  if (!elenco || !e) return null
+  const aperte = elenco.filter((l) => eAperta(l.fase) || l.fase === 'sospesa')
+  const ultime = elenco
+    .filter((l) => l.fase === 'consegnata')
+    .sort((a, b) => (b.consegnataIl ?? '').localeCompare(a.consegnataIl ?? ''))
+    .slice(0, 5)
+  return (
+    <Scheda
+      titolo="Lavorazioni"
+      icona={<ClipboardList />}
+      corpo="p-2"
+      azioni={!archiviato && <Pulsante taglia="sm" variante="fantasma" icona={<Plus />} onClick={() => crea.lavorazione({ clienteId })}>Nuova</Pulsante>}
+    >
+      {elenco.length === 0 ? (
+        <p className="p-2 text-[0.88rem] text-fg-3">Nessuna lavorazione ancora per questo cliente.</p>
+      ) : (
+        <>
+          {aperte.length === 0 && <p className="p-2 text-[0.88rem] text-fg-3">Nessun lavoro in corso.</p>}
+          {aperte.map((l) => <RigaLavorazione key={l.id} e={e} l={l} mostraCliente={false} />)}
+          {ultime.length > 0 && (
+            <>
+              <p className="px-2.5 pt-3 pb-1 text-[0.78rem] font-semibold tracking-wide text-fg-3 uppercase">Consegnate di recente</p>
+              {ultime.map((l) => <RigaLavorazione key={l.id} e={e} l={l} mostraCliente={false} />)}
+            </>
+          )}
+          <Link to={`/lavorazioni?cliente=${clienteId}&vista=tutte`} className="m-2 inline-block text-[0.86rem] font-medium text-fg-2 underline-offset-2 hover:text-fg hover:underline">
+            Vedi tutte ({elenco.length})
+          </Link>
+        </>
+      )}
+    </Scheda>
   )
 }
 
@@ -376,13 +420,15 @@ const ICONE_CANALE: Record<Canale, ReactNode> = {
   persona: <UserRound />,
 }
 
-function Comunicazioni({
+/** Comunicazioni di un cliente o di una lavorazione (in quel caso senza il codice del lavoro accanto). */
+export function Comunicazioni({
   elenco,
   totale,
   contatti,
   onNuova,
   onTutte,
   onEliminata,
+  conLavorazione = true,
 }: {
   elenco: ComunicazioneApi[]
   totale: number
@@ -390,6 +436,7 @@ function Comunicazioni({
   onNuova: () => void
   onTutte?: () => void
   onEliminata: () => void
+  conLavorazione?: boolean
 }) {
   const avviso = useAvviso()
   const [daConfermare, setDaConfermare] = useState<string | null>(null)
@@ -421,6 +468,12 @@ function Comunicazioni({
                     {[NOMI_CANALE[m.canale], k ? nomeCompleto(k) : null, maiuscolaIniziale(fmt(m.quando, "EEE d MMM yyyy 'alle' HH:mm")), m.autore && `registrata da ${m.autore}`]
                       .filter(Boolean)
                       .join(' · ')}
+                    {conLavorazione && m.lavorazioneId && m.lavorazione && (
+                      <>
+                        {' · '}
+                        <Link to={`/lavorazioni/${m.lavorazioneId}`} className="tabular font-medium text-fg-2 hover:text-fg hover:underline">{m.lavorazione}</Link>
+                      </>
+                    )}
                   </p>
                 </div>
                 <button

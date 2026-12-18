@@ -11,7 +11,7 @@ use crate::services::clienti::{self, Cliente, Comunicazione, Contatto};
 use crate::services::copie::{self, TipoCopia};
 use crate::services::elenchi::{self, DatiLaboratorioEsterno, Elenchi, LaboratorioEsterno};
 use crate::services::lavorazioni::{
-    self, DatiCambioStato, DatiLavorazione, EventoStorico, FiltroLavorazioni, Lavorazione, LavorazioneInElenco,
+    self, Conteggi, DatiCambioStato, DatiLavorazione, EventoStorico, FiltroLavorazioni, Lavorazione, LavorazioneInElenco,
 };
 use crate::services::pazienti::{self, Paziente};
 use crate::stato::Stato;
@@ -87,6 +87,14 @@ pub async fn scheda_lavorazione(stato: State<'_, Stato>, id: String) -> Risultat
             lavorazione: l,
         })
     })
+}
+
+/// Numeri del menu laterale: lavorazioni aperte e in ritardo.
+#[tauri::command]
+pub async fn conteggi_lavorazioni(stato: State<'_, Stato>) -> Risultato<Conteggi> {
+    stato.sessione()?;
+    let adesso = Local::now();
+    stato.con_db(|conn| lavorazioni::conteggi(conn, adesso.date_naive(), adesso.time()))
 }
 
 /// Il codice che avrà la prossima lavorazione ricevuta in quella data.
