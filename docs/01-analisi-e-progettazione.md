@@ -778,7 +778,7 @@ Restano solo le copie automatiche nella cartella del programma, sullo stesso PC:
   4. Alla riapertura il database si aggiorna da solo, dopo un'altra copia di sicurezza. I dati restano nella loro cartella.
 
   Resta possibile aggiornare a mano, scaricando il nuovo installer e avviandolo. La versione portatile si aggiorna sostituendo il programma e tenendo la cartella `dati\`.
-- **Come si pubblica una versione:** si aggiorna il numero in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `package.json`, poi si pubblica l'etichetta corrispondente (es. `v0.2.0`). GitHub costruisce installer e versione portatile e li allega alla *Release*: da quel momento «Controlla aggiornamenti» la trova.
+- **Come si pubblica una versione:** si aggiorna il numero in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `package.json`, si scrivono le novità in `docs/novita.md` (è il testo che si legge con «Cosa cambia»), poi si pubblica l'etichetta corrispondente (es. `v0.2.0`). GitHub costruisce installer e versione portatile e li allega alla *Release*: da quel momento «Controlla aggiornamenti» la trova.
 - **Disinstallazione:** rimuove il programma ma **non** i dati. Per eliminare anche i dati bisogna cancellare a mano la cartella dati, come indicato nel manuale.
 
 ---
