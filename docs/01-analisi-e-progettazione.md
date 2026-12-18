@@ -145,7 +145,7 @@ Le funzionalità sono divise in tre gruppi: **Versione 1** (la prima versione da
 - **Rifacimenti**: un rifacimento è una nuova lavorazione collegata all'originale, con il motivo, per tenere traccia e fare statistiche.
 - **Sospensioni**: motivo e data per sollecitare; alla data indicata compare un promemoria.
 - **Lavori affidati a un laboratorio esterno**: laboratorio, data di invio, rientro previsto e rientro effettivo.
-- **Campi personalizzati** configurabili dalle Impostazioni, anche solo per alcune tipologie.
+- **Campi personalizzati** configurabili dalle Impostazioni, anche solo per alcune categorie di lavoro.
 - Due modi di vedere le lavorazioni:
   - **elenco** con filtri e ordinamento;
   - **lavagna**, a colonne per stato, con le schede trascinabili da una colonna all'altra: sostituisce la lavagna e i post-it.
@@ -223,7 +223,11 @@ Le funzionalità sono divise in tre gruppi: **Versione 1** (la prima versione da
   - ritiro e altra tappa servono al giro e restano sempre attivi;
   - materiali, colori, materiale ricevuto e motivi si salvano come testo sulle lavorazioni: cambiarli non altera i lavori registrati;
   - le etichette dei clienti si scrivono nella scheda del cliente e spariscono da sole quando nessuno le usa.
-- Campi personalizzati per lavorazioni e clienti.
+- Campi personalizzati per lavorazioni e clienti (modulo 5):
+  - tipi: testo, numero, data, sì o no, scelta da un elenco;
+  - quelli delle lavorazioni valgono per tutte o solo per alcune categorie (es. «Ritenzione» per l'implantologia);
+  - si compilano nelle finestre di modifica, si vedono nelle schede e diventano colonne nelle esportazioni in Excel;
+  - un campo che ha già dei valori non si elimina e non cambia tipo: si disattiva, e i valori restano visibili.
 - Agenda e orari:
   - giorni lavorativi (anche il sabato, se serve) e orario di lavoro, evidenziato in agenda;
   - chiusure (ferie, ponti, santo patrono), anche ripetute ogni anno: in quei giorni non si propongono consegne e l'agenda li mostra;
@@ -233,7 +237,7 @@ Le funzionalità sono divise in tre gruppi: **Versione 1** (la prima versione da
 - Aspetto: tema chiaro, scuro o automatico; dimensione del testo normale o grande.
 - Profili utente.
 - Backup e ripristino; posizione dei dati con il pulsante "Apri cartella dati".
-- Privacy: anonimizzazione facoltativa dei pazienti nei lavori vecchi (vedi §9).
+- Privacy: anonimizzazione facoltativa dei pazienti nei lavori vecchi (vedi §9.2).
 
 #### Modalità dimostrativa
 - Una modalità separata, con dati di esempio inventati, per provare il programma senza toccare i dati reali.
@@ -607,7 +611,7 @@ erDiagram
 | `activity_types` | Tipi di attività: `name`, `tone` (colore), `route_kind` (ritiro/altra tappa/nessuna), `sort_order`, `active` |
 | `event_types` | Tipi di impegno: `name`, `tone` (colore), `sort_order`, `active` |
 | `lookup_values` | Elenchi semplici personalizzabili: materiali, colori, voci di materiale ricevuto, motivi di rifacimento, etichette |
-| `custom_fields`, `custom_field_values` | Campi personalizzati e relativi valori (per lavorazioni e clienti, anche solo per certe tipologie) |
+| `custom_fields`, `custom_field_values` | Campi personalizzati e relativi valori (per lavorazioni e clienti, anche solo per certe categorie): `entity`, `name`, `kind`, `options`, `category_ids`, `sort_order`, `active` |
 | `closures` | Chiusure e ferie |
 | `settings` | Impostazioni (chiave → valore) |
 
@@ -665,7 +669,10 @@ Questo però **non lo rende "conforme al GDPR" in sé**: la conformità riguarda
   Le uniche eccezioni sono i collegamenti aperti **dall'utente** (WhatsApp, mappe), che si aprono nel browser.
 - **Registro delle modifiche:** ogni operazione registra chi l'ha fatta e quando.
 - **Log tecnici senza dati personali.**
-- **Anonimizzazione facoltativa** (disattivata in partenza): un'impostazione permette di sostituire nome e cognome dei pazienti con le iniziali nei lavori consegnati da più di N mesi. Le statistiche restano invariate.
+- **Anonimizzazione facoltativa** (disattivata in partenza): un'impostazione permette di sostituire nome e cognome dei pazienti con le iniziali quando **tutti** i loro lavori sono consegnati o annullati da più di un periodo scelto (da 1 a 10 anni).
+  - Prima di attivarla il programma dice quanti pazienti riguarda e chiede conferma; poi controlla da solo, all'avvio e ogni ora.
+  - Non si torna indietro. Le copie di sicurezza contengono ancora i nomi finché non si cancellano (14 giorni); i nomi scritti a mano nelle note o negli allegati non vengono toccati.
+  - Lavorazioni, prezzi e statistiche restano invariati; nel registro si scrive solo il numero dei pazienti.
 
 ### 9.3 Accesso al programma
 
@@ -776,7 +783,7 @@ Lo sviluppo procede per **moduli**. Ogni modulo si chiude con: test automatici s
 
 Il backup è già nel modulo 0: nessun dato reale deve essere inserito prima che esista un backup funzionante.
 
-**Avanzamento (18 dicembre 2026):** moduli 0, 1, 2, 3 e 4 pronti; del modulo 5 sono pronte le impostazioni complete (elenchi modificabili, agenda e orari). Il modulo 4 comprende la pagina Oggi (numeri del giorno e riquadri scelti da ogni profilo), la ricerca con Ctrl+K, il riepilogo mensile per dentista (stampa A4 o PDF, Excel), le statistiche di un periodo e l'esportazione in Excel di lavorazioni e clienti. Il modulo 3 comprende il giro (consegne, ritiri e altre tappe, ordine trascinabile, percorso nelle mappe, stampa di tutti i cedolini del giorno, ritiri da registrare), le attività (tasto T, attività automatiche dalle lavorazioni sospese o affidate all'esterno), l'agenda (giorno, settimana, mese ed elenco; appuntamenti con il tasto A o selezionando una fascia; trascinamento di appuntamenti, consegne e attività) e i promemoria (notifica di Windows e avviso nel programma, controllati ogni minuto). Prossimo: modulo 5. L'installer viene creato da GitHub Actions a ogni modifica del programma (`.github/workflows/installer.yml`).
+**Avanzamento (18 dicembre 2026):** moduli 0, 1, 2, 3 e 4 pronti; del modulo 5 sono pronti le impostazioni complete (elenchi modificabili, agenda e orari), i campi personalizzati e l'anonimizzazione. Il modulo 4 comprende la pagina Oggi (numeri del giorno e riquadri scelti da ogni profilo), la ricerca con Ctrl+K, il riepilogo mensile per dentista (stampa A4 o PDF, Excel), le statistiche di un periodo e l'esportazione in Excel di lavorazioni e clienti. Il modulo 3 comprende il giro (consegne, ritiri e altre tappe, ordine trascinabile, percorso nelle mappe, stampa di tutti i cedolini del giorno, ritiri da registrare), le attività (tasto T, attività automatiche dalle lavorazioni sospese o affidate all'esterno), l'agenda (giorno, settimana, mese ed elenco; appuntamenti con il tasto A o selezionando una fascia; trascinamento di appuntamenti, consegne e attività) e i promemoria (notifica di Windows e avviso nel programma, controllati ogni minuto). Prossimo: modulo 5. L'installer viene creato da GitHub Actions a ogni modifica del programma (`.github/workflows/installer.yml`).
 
 **Aggiornamenti del programma:** fino al modulo 5 si aggiorna a mano, scaricando il nuovo installer da GitHub e installandolo sopra la versione precedente. I dati restano nella loro cartella; all'apertura il programma fa una copia di sicurezza e aggiorna il database da solo.
 
