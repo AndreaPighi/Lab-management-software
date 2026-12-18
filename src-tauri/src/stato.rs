@@ -9,7 +9,7 @@ use rusqlite::Connection;
 use crate::db;
 use crate::errore::{Errore, Risultato};
 use crate::services::accesso::Sessione;
-use crate::services::{accesso, copie, impostazioni};
+use crate::services::{accesso, allegati, copie, impostazioni};
 
 pub struct Stato {
     pub cartella: PathBuf,
@@ -50,6 +50,10 @@ impl Stato {
         self.cartella.join("backup")
     }
 
+    pub fn cartella_allegati(&self) -> PathBuf {
+        self.cartella.join("allegati")
+    }
+
     /// Esegue un'operazione sul database, uno alla volta.
     pub fn con_db<T>(&self, f: impl FnOnce(&Connection) -> Risultato<T>) -> Risultato<T> {
         let guardia = blocca(&self.db);
@@ -87,6 +91,17 @@ impl Stato {
         if let Err(e) = esito {
             if e.codice() != "DATI_NON_DISPONIBILI" {
                 log::error!("copia automatica: {e}");
+            }
+        }
+    }
+
+    /// Svuota i giorni del cestino degli allegati più vecchi di 14 giorni. Passa dal database solo
+    /// per non sovrapporsi a un allegato che si sta salvando.
+    pub fn pulisci_allegati(&self) {
+        let esito = self.con_db(|_| allegati::pulisci(&self.cartella_allegati(), Local::now().date_naive()));
+        if let Err(e) = esito {
+            if e.codice() != "DATI_NON_DISPONIBILI" {
+                log::error!("pulizia allegati: {e}");
             }
         }
     }

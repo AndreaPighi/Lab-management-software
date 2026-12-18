@@ -3,7 +3,7 @@
  * Ogni funzione corrisponde a un comando in src-tauri/src/commands.rs.
  * L'interfaccia non accede mai direttamente al database (docs §6.1).
  */
-import { invoke } from '@tauri-apps/api/core'
+import { invoke, type InvokeArgs, type InvokeOptions } from '@tauri-apps/api/core'
 import type { Fase, Id, Permessi, Profilo, Ruolo, Tono } from './types'
 
 export interface Laboratorio {
@@ -364,7 +364,25 @@ export interface SchedaLavorazioneApi {
   originale: Collegata | null
   rifacimenti: Collegata[]
   comunicazioni: ComunicazioneApi[]
+  allegati: AllegatoApi[]
 }
+
+/* ------------------------------------------------------------------ Allegati */
+
+export type TipoAllegato = 'immagine' | 'pdf' | 'scansione' | 'altro'
+
+export interface AllegatoApi {
+  id: Id
+  nome: string
+  tipo: TipoAllegato
+  /** In byte. */
+  dimensione: number
+  aggiuntoIl: string
+  autore: string | null
+}
+
+/** Oltre questa dimensione il file non si allega (stesso limite del programma). */
+export const ALLEGATO_MASSIMO = 50 * 1024 * 1024
 
 /** Errore restituito dalla logica applicativa: il messaggio è già in italiano, pronto da mostrare. */
 export class ErroreApi extends Error {
@@ -377,9 +395,9 @@ export class ErroreApi extends Error {
   }
 }
 
-async function chiama<T>(comando: string, argomenti?: Record<string, unknown>): Promise<T> {
+async function chiama<T>(comando: string, argomenti?: InvokeArgs, opzioni?: InvokeOptions): Promise<T> {
   try {
-    return await invoke<T>(comando, argomenti)
+    return await invoke<T>(comando, argomenti, opzioni)
   } catch (e) {
     if (e && typeof e === 'object' && 'messaggio' in e) {
       const x = e as { codice: string; messaggio: string; attesaSecondi?: number | null }
@@ -447,4 +465,13 @@ export const api = {
   eliminaLavorazione: (id: Id, conferma: string) => chiama<void>('elimina_lavorazione', { id, conferma }),
   salvaLaboratorioEsterno: (id: Id | null, dati: DatiLaboratorioEsterno) =>
     chiama<LaboratorioEsternoApi>('salva_laboratorio_esterno', { id, dati }),
+
+  /** Il file viaggia così com'è; lavorazione e nome nelle intestazioni (solo ASCII, quindi codificati). */
+  aggiungiAllegato: async (lavorazioneId: Id, file: File) =>
+    chiama<AllegatoApi>('aggiungi_allegato', new Uint8Array(await file.arrayBuffer()), {
+      headers: { 'x-lavorazione': encodeURIComponent(lavorazioneId), 'x-nome': encodeURIComponent(file.name) },
+    }),
+  apriAllegato: (id: Id) => chiama<void>('apri_allegato', { id }),
+  mostraAllegato: (id: Id) => chiama<void>('mostra_allegato', { id }),
+  togliAllegato: (id: Id) => chiama<void>('togli_allegato', { id }),
 }

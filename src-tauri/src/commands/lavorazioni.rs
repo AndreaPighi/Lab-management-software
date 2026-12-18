@@ -7,6 +7,7 @@ use tauri::State;
 
 use crate::errore::{Errore, Risultato};
 use crate::services::accesso::{Permesso, Sessione, richiedi};
+use crate::services::allegati::{self, Allegato};
 use crate::services::clienti::{self, Cliente, Comunicazione, Contatto};
 use crate::services::copie::{self, TipoCopia};
 use crate::services::elenchi::{self, DatiLaboratorioEsterno, Elenchi, LaboratorioEsterno};
@@ -48,6 +49,7 @@ pub struct SchedaLavorazione {
     originale: Option<Collegata>,
     rifacimenti: Vec<Collegata>,
     comunicazioni: Vec<Comunicazione>,
+    allegati: Vec<Allegato>,
 }
 
 #[tauri::command]
@@ -84,6 +86,7 @@ pub async fn scheda_lavorazione(stato: State<'_, Stato>, id: String) -> Risultat
             originale,
             rifacimenti,
             comunicazioni: clienti::comunicazioni_lavorazione(conn, &id)?,
+            allegati: allegati::elenco(conn, &id)?,
             lavorazione: l,
         })
     })
@@ -158,7 +161,11 @@ pub async fn elimina_lavorazione(stato: State<'_, Stato>, id: String, conferma: 
     stato.con_db(|conn| {
         lavorazioni::lavorazione(conn, &id, false)?;
         copie::crea(conn, &stato.cartella_copie(), TipoCopia::Sicurezza, &stato.programma, Local::now().naive_local())?;
-        lavorazioni::elimina(conn, &id, &conferma, &s)
+        let file = allegati::di_lavorazione(conn, &id)?;
+        lavorazioni::elimina(conn, &id, &conferma, &s)?;
+        // I file vanno nel cestino degli allegati: la copia appena fatta li ritrova per 14 giorni.
+        allegati::cestina(&stato.cartella_allegati(), &file, oggi());
+        Ok(())
     })
 }
 

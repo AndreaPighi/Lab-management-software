@@ -31,6 +31,29 @@ export function AppDesktop() {
     void azioniDesktop.carica()
   }, [])
 
+  // Un file lasciato cadere fuori dalle zone che lo accettano non deve aprirsi al posto del programma.
+  useEffect(() => {
+    const conFile = (e: DragEvent) => !!e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')
+    const sopra = (e: DragEvent) => {
+      if (!conFile(e) || e.defaultPrevented) return
+      e.preventDefault()
+      e.dataTransfer!.dropEffect = 'none'
+    }
+    const rilascio = (e: DragEvent) => conFile(e) && e.preventDefault()
+    // Ctrl+P stampa solo un cedolino aperto: altrove uscirebbe una pagina bianca.
+    const stampa = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p' && !document.querySelector('.area-stampa')) e.preventDefault()
+    }
+    window.addEventListener('dragover', sopra)
+    window.addEventListener('drop', rilascio)
+    window.addEventListener('keydown', stampa)
+    return () => {
+      window.removeEventListener('dragover', sopra)
+      window.removeEventListener('drop', rilascio)
+      window.removeEventListener('keydown', stampa)
+    }
+  }, [])
+
   const nomeLab = avvio?.laboratorio?.nome
   useEffect(() => {
     document.title = nomeLab ?? 'Gestionale del laboratorio'

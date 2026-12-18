@@ -12,7 +12,7 @@ Funziona completamente in locale: nessun abbonamento, nessun servizio cloud obbl
 | Analisi dei requisiti | Domande e risposte sul funzionamento del laboratorio | Completata (primo giro) |
 | Fase 1 – Analisi e progettazione | [`docs/01-analisi-e-progettazione.md`](docs/01-analisi-e-progettazione.md) | In revisione |
 | Fase 2 – Progettazione dell'interfaccia | [`docs/02-interfaccia.md`](docs/02-interfaccia.md) e prototipo [`docs/prototipo/index.html`](docs/prototipo/index.html) | In revisione |
-| Fase 3 – Sviluppo | Moduli sviluppati e verificati uno alla volta (§12 del documento di progettazione) | In corso: modulo 0 (fondamenta) e modulo 1 (clienti) pronti |
+| Fase 3 – Sviluppo | Moduli sviluppati e verificati uno alla volta (§12 del documento di progettazione) | In corso: modulo 0 (fondamenta), 1 (clienti) e 2 (lavorazioni) pronti |
 | Fase 4 – Test e controllo qualità | | Da iniziare |
 | Fase 5 – Consegna | Installer `.exe`, versione portatile, manuali | Da iniziare |
 
@@ -26,12 +26,15 @@ I dati sono inventati e le modifiche non vengono salvate. Il PIN di prova di tut
 Il programma vero è un'applicazione [Tauri](https://tauri.app): interfaccia React, logica in Rust, dati in un file SQLite.
 
 - **Primo avvio:** chiede il nome del laboratorio, il PIN del titolare e (facoltativo) il profilo del segretario.
-- **Dati:** `%LOCALAPPDATA%\GestionaleLab\` (database `gestionale.db`, cartella `backup`, cartella `log`).
+- **Dati:** `%LOCALAPPDATA%\GestionaleLab\` (database `gestionale.db`, cartelle `allegati`, `backup` e `log`).
   Le prove di sviluppo usano `%LOCALAPPDATA%\GestionaleLab-sviluppo\`, così non toccano mai i dati veri.
 - **Copie di sicurezza:** una al giorno in automatico, verificata subito dopo la creazione; si tengono 14 giorni.
+  Contengono il database; gli allegati restano nella loro cartella e quelli tolti passano 14 giorni nel cestino.
 - **Sezioni già collegate ai dati:** accesso, profili e permessi, dati del laboratorio, copie di sicurezza,
-  clienti (studi e privati, dentisti e contatti, pazienti, comunicazioni, etichette, archiviazione).
-  Le altre (lavorazioni, agenda…) compaiono nel menu come "presto" e arrivano con i moduli successivi.
+  clienti (studi e privati, dentisti e contatti, pazienti, comunicazioni, etichette, archiviazione),
+  lavorazioni (elenco e lavagna, scheda con schema dell'arcata, stati e storico, materiale ricevuto,
+  allegati, laboratorio esterno, rifacimenti, sospensioni, cedolino di consegna da stampare).
+  Le altre (agenda, giro, riepiloghi…) compaiono nel menu come "presto" e arrivano con i moduli successivi.
 - **Installer:** GitHub lo crea da solo a ogni modifica del programma (pagina *Actions* → ultima esecuzione →
   *Artifacts* → `installer-windows`). Per una versione ufficiale: aggiornare il numero di versione in
   `src-tauri/tauri.conf.json` e pubblicare l'etichetta corrispondente (es. `v0.2.0`): l'installer viene allegato alla *Release*.
@@ -47,7 +50,7 @@ npm run build:prototipo   # rigenera docs/prototipo/index.html
 npx tauri dev             # programma desktop in sviluppo (cartella dati di prova)
                           # GESTIONALE_CARTELLA_PROVA=NomeCartella sceglie un'altra cartella dati (solo in sviluppo)
 npx tauri build           # installer: src-tauri/target/release/bundle/nsis/*.exe
-cd src-tauri && cargo test  # test automatici della logica (database, PIN, permessi, copie, clienti)
+cd src-tauri && cargo test  # test automatici della logica (database, PIN, permessi, copie, clienti, lavorazioni, allegati)
 ```
 
 ## Regola importante sui dati

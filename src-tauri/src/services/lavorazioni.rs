@@ -995,7 +995,7 @@ pub fn conta(conn: &Connection, colonna: &str, id: &str) -> Risultato<i64> {
 /* ------------------------------------------------------------------ Test */
 
 #[cfg(test)]
-mod test {
+pub(crate) mod test {
     use super::*;
     use crate::db::in_memoria;
     use crate::services::clienti::test::sessioni;
@@ -1006,7 +1006,7 @@ mod test {
         NaiveDate::parse_from_str(s, FORMATO_DATA).unwrap()
     }
 
-    fn studio(conn: &Connection, s: &Sessione, nome: &str) -> (String, String) {
+    pub fn studio(conn: &Connection, s: &Sessione, nome: &str) -> (String, String) {
         let c = clienti::salva(conn, None, &DatiCliente { nome: nome.into(), ..Default::default() }, s).unwrap();
         let k = clienti::salva_contatto(conn, None, &c.id, &DatiContatto {
             ruolo: RuoloContatto::Dentista, titolo: "Dott.".into(), nome: "Anna".into(), cognome: "Verdi".into(),
@@ -1019,7 +1019,7 @@ mod test {
         DatiVoce { tipologia_id: "tp-corona".into(), elementi, materiale: "Zirconia".into(), colore: "A2".into(), prezzo_cent: Some(prezzo), ..Default::default() }
     }
 
-    fn lavoro(cliente: &str, dentista: Option<&str>) -> DatiLavorazione {
+    pub fn lavoro(cliente: &str, dentista: Option<&str>) -> DatiLavorazione {
         DatiLavorazione {
             cliente_id: cliente.into(),
             prescrittore_id: dentista.map(Into::into),

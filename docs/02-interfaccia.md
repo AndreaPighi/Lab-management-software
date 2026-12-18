@@ -20,7 +20,7 @@ Il prototipo è un unico file: [`docs/prototipo/index.html`](prototipo/index.htm
 | Clic, trascinamenti, moduli | Funzionano davvero sui dati di esempio | Uguali, ma salvati |
 | Esportazione CSV del riepilogo mensile | Funziona | Funziona, più Excel e PDF |
 | Stampa del cedolino di consegna | Funziona (anteprima e stampa A5) | Funziona |
-| PDF, allegati, copie di sicurezza | Solo mostrati | Funzionanti |
+| PDF, allegati, copie di sicurezza | Solo mostrati | Funzionanti (allegati e copie già nel programma desktop) |
 | Impostazioni | Alcune sezioni mostrano solo la struttura | Complete |
 
 La striscia gialla in alto ricorda sempre che si tratta di un prototipo.

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import {
   ArrowLeft,
@@ -14,11 +14,13 @@ import {
   PauseCircle,
   Pencil,
   Phone,
+  Printer,
   RotateCcw,
   Trash2,
   Truck,
 } from 'lucide-react'
 import { api, messaggioErrore, type ElenchiApi, type EventoStorico, type LavorazioneApi, type MaterialeRicevutoApi } from '../../api/desktop'
+import { useDesktop } from '../../api/sessione-desktop'
 import type { Fase } from '../../api/types'
 import { useAvviso } from '../../components/avvisi'
 import { Menu, SeparatoreMenu, TitoloMenu, VoceMenu } from '../../components/dialogo'
@@ -31,12 +33,14 @@ import { DialogoComunicazione } from '../clienti/dialoghi'
 import { Comunicazioni } from '../clienti/SchedaClienteDesktop'
 import { apri, indirizzoCompleto, linkWhatsapp, numeroWhatsapp } from '../collegamenti'
 import { useRisorsa } from '../useRisorsa'
+import { Allegati } from './Allegati'
+import { AnteprimaCedolino } from './Cedolino'
 import { ChipScadenza, IconaPriorita, PillolaStato } from './componenti'
 import { DialogoLavorazione } from './DialogoLavorazione'
 import { DialogoConsegna, DialogoEliminaLavorazione, DialogoEsterno, DialogoRifacimento, DialogoSospendi, useCambiaStato } from './dialoghi'
 import { doveVoce, eChiusa, nomeCompleto, nomeTipologia, prioritaDi, riassunto, statoDellaFase, statoDi, useElenchi } from './elenchi'
 
-type Finestra = 'modifica' | 'consegna' | 'sospendi' | 'esterno' | 'rifacimento' | 'elimina' | 'comunicazione'
+type Finestra = 'modifica' | 'consegna' | 'sospendi' | 'esterno' | 'rifacimento' | 'elimina' | 'comunicazione' | 'cedolino'
 
 /** Il percorso tipico di un lavoro; esterno, sospesa e annullata compaiono a parte quando servono. */
 const PERCORSO: Fase[] = ['da_iniziare', 'in_corso', 'in_prova', 'pronta', 'consegnata']
@@ -61,6 +65,18 @@ export function SchedaLavorazioneDesktop() {
   const cambiaStato = useCambiaStato()
   const { dati, errore, ricarica } = useRisorsa(() => api.schedaLavorazione(id), [id])
   const [finestra, setFinestra] = useState<Finestra | null>(null)
+  const lab = useDesktop((s) => s.avvio?.laboratorio)
+
+  // Ctrl+P qui apre il cedolino; con l'anteprima aperta stampa davvero.
+  useEffect(() => {
+    const tasto = (ev: KeyboardEvent) => {
+      if (!(ev.ctrlKey || ev.metaKey) || ev.key.toLowerCase() !== 'p' || finestra === 'cedolino') return
+      ev.preventDefault()
+      if (finestra === null) setFinestra('cedolino')
+    }
+    window.addEventListener('keydown', tasto)
+    return () => window.removeEventListener('keydown', tasto)
+  }, [finestra])
 
   if (errore && !dati) {
     return (
@@ -71,7 +87,7 @@ export function SchedaLavorazioneDesktop() {
   }
   if (!dati || !e) return null
 
-  const { lavorazione: l, storico, cliente, contatti, dentista, paziente, originale, rifacimenti, comunicazioni } = dati
+  const { lavorazione: l, storico, cliente, contatti, dentista, paziente, originale, rifacimenti, comunicazioni, allegati } = dati
   const chiusa = eChiusa(l.fase)
   const prossimo = PROSSIMO[l.fase]
   const statoProssimo = prossimo && statoDellaFase(e, prossimo.fase)
@@ -135,7 +151,11 @@ export function SchedaLavorazioneDesktop() {
             ))}
           </Menu>
           <Pulsante icona={<Pencil />} onClick={() => setFinestra('modifica')}>Modifica</Pulsante>
+          {(l.fase === 'pronta' || l.fase === 'consegnata') && (
+            <Pulsante icona={<Printer />} onClick={() => setFinestra('cedolino')}>Cedolino</Pulsante>
+          )}
           <Menu innesco={<PulsanteIcona etichetta="Altre azioni" variante="secondario"><MoreHorizontal /></PulsanteIcona>}>
+            <VoceMenu icona={<Printer />} onSeleziona={() => setFinestra('cedolino')}>Stampa il cedolino</VoceMenu>
             {!chiusa && <VoceMenu icona={<CalendarClock />} onSeleziona={() => setFinestra('consegna')}>Sposta la consegna</VoceMenu>}
             <VoceMenu icona={<Phone />} onSeleziona={() => setFinestra('comunicazione')}>Registra comunicazione</VoceMenu>
             <SeparatoreMenu />
@@ -213,6 +233,8 @@ export function SchedaLavorazioneDesktop() {
             </Scheda>
           </div>
 
+          <Allegati lavorazioneId={l.id} elenco={allegati} onCambiati={aggiorna} />
+
           <Comunicazioni
             elenco={comunicazioni}
             totale={comunicazioni.length}
@@ -287,6 +309,9 @@ export function SchedaLavorazioneDesktop() {
         </div>
       </div>
 
+      {finestra === 'cedolino' && lab && (
+        <AnteprimaCedolino d={{ lab, e, l, cliente, dentista, paziente, originale: originale?.codice ?? null }} onChiudi={chiudi} />
+      )}
       {finestra === 'modifica' && <DialogoLavorazione lavorazione={l} paziente={paziente} onChiudi={chiudi} onSalvata={aggiorna} />}
       {finestra === 'consegna' && <DialogoConsegna l={l} onChiudi={chiudi} onFatto={aggiorna} />}
       {finestra === 'sospendi' && <DialogoSospendi l={l} onChiudi={chiudi} onFatto={aggiorna} />}

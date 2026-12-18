@@ -138,7 +138,7 @@ Le funzionalità sono divise in tre gruppi: **Versione 1** (la prima versione da
 
   Il prezzo totale è la somma delle voci.
 - **Materiale ricevuto** dallo studio (impronta, modello, registrazione occlusale, componenti…), con l'indicazione di cosa va restituito.
-- **Allegati** (foto, PDF, scansioni). Il gestionale ne conserva una copia nel proprio archivio, inclusa nei backup.
+- **Allegati** (foto, PDF, scansioni). Il gestionale ne conserva una copia nella propria cartella, in una sottocartella con il codice della lavorazione (fino a 50 MB per file). Le copie di sicurezza giornaliere contengono solo il database: vedi §9.4.
 - **Stati personalizzabili**, con **storico** di ogni cambio (data, ora, chi l'ha fatto, nota facoltativa).
 - **Prove dal dentista**: stato "In prova" per i lavori usciti per una prova e in attesa di rientro.
 - **Rifacimenti**: un rifacimento è una nuova lavorazione collegata all'originale, con il motivo, per tenere traccia e fare statistiche.
@@ -430,7 +430,7 @@ Contenuto:
 ```
 GestionaleLab\
 ├─ gestionale.db        database
-├─ allegati\            copie dei file allegati
+├─ allegati\            file allegati: una cartella per lavorazione (2026-0001\…) e il cestino
 ├─ backup\              backup automatici
 └─ log\                 registro tecnico degli errori (senza dati dei pazienti)
 ```
@@ -534,7 +534,7 @@ erDiagram
     jobs ||--|{ job_items : "contiene"
     jobs ||--o{ job_received_items : "materiale ricevuto"
     jobs ||--o{ job_status_history : "storico"
-    jobs ||--o{ attachments : "allegati"
+    jobs ||--o{ job_attachments : "allegati"
     jobs |o--o{ jobs : "rifacimento di"
     external_labs ||--o{ jobs : "esegue (esterno)"
     job_statuses ||--o{ jobs : "stato"
@@ -566,12 +566,12 @@ erDiagram
 
 | Tabella | Contenuto | Campi principali |
 |---|---|---|
-| `jobs` | Lavorazione | `code` (univoco), `year`, `number`, `client_id`, `prescriber_id`, `patient_id`, `patient_age`, `received_on`, `due_on`, `due_time`, `status_id`, `priority_id`, `description`, `notes`, `total_cents`, `external_lab_id`, `external_sent_on`, `external_expected_on`, `external_returned_on`, `remake_of_id`, `remake_reason_id`, `suspended_reason`, `follow_up_on`, `delivered_at` |
-| `job_items` | Voci della lavorazione | `job_id`, `job_type_id`, `teeth` (elenco FDI), `arch` (superiore/inferiore/entrambe), `material_id`, `shade`, `quantity`, `price_cents`, `notes`, `sort_order` |
-| `job_received_items` | Materiale ricevuto | `job_id`, `item_id`, `note`, `to_return`, `returned_at` |
+| `jobs` | Lavorazione | `code` (univoco), `year`, `number`, `client_id`, `prescriber_id`, `patient_id`, `patient_age`, `received_on`, `due_on`, `due_time`, `status_id`, `priority_id`, `description`, `notes`, `external_lab_id`, `external_sent_on`, `external_expected_on`, `external_returned_on`, `remake_of_id`, `remake_reason` (testo), `suspended_reason`, `follow_up_on`, `delivered_at`. Il totale non si salva: è sempre la somma delle voci |
+| `job_items` | Voci della lavorazione | `job_id`, `job_type_id`, `teeth` (elenco FDI), `arch` (superiore/inferiore/entrambe), `material` e `shade` (testo: gli elenchi servono solo come suggerimenti), `quantity`, `price_cents`, `notes`, `sort_order` |
+| `job_received_items` | Materiale ricevuto | `job_id`, `name`, `to_return`, `returned_at`, `sort_order` |
 | `job_status_history` | Storico degli stati | `job_id`, `from_status_id`, `to_status_id`, `changed_at`, `changed_by`, `note` |
 | `job_counters` | Numerazione annuale | `year`, `last_number` (assegnato nella stessa transazione: nessun codice duplicato) |
-| `attachments` | Allegati | `owner_type` (job/client), `owner_id`, `file_name`, `stored_name`, `mime`, `size`, `sha256` |
+| `job_attachments` | Allegati delle lavorazioni | `job_id`, `file_name` (nome mostrato), `stored_name` (percorso nella cartella `allegati`, es. `2026-0001/foto.jpg`), `kind` (image/pdf/scan/other), `size_bytes`, `sha256` (lo stesso file non si allega due volte), `created_at`, `created_by` |
 
 **Agenda, giro, attività, comunicazioni**
 
@@ -579,7 +579,7 @@ erDiagram
 |---|---|---|
 | `events` | Impegni in agenda | `event_type_id`, `title`, `starts_at`, `ends_at`, `all_day`, `client_id`, `contact_id`, `job_id`, `location`, `description`, `notes`, `priority_id`, `status` (todo/in_progress/done/cancelled) |
 | `tasks` | Attività e tappe del giro | `activity_type_id`, `title`, `due_on`, `due_time`, `client_id`, `contact_id`, `job_id`, `assigned_to`, `priority_id`, `status`, `remind_at`, `route_order`, `address`, `notes`, `completed_at` |
-| `communications` | Registro comunicazioni | `client_id`, `contact_id`, `channel` (telefono/WhatsApp/email/di persona), `occurred_at`, `summary`, `created_by`; `job_id` si aggiunge con il modulo 2. Senza «direzione»: una riga basta |
+| `communications` | Registro comunicazioni | `client_id`, `contact_id`, `channel` (telefono/WhatsApp/email/di persona), `occurred_at`, `summary`, `created_by`, `job_id` (facoltativo). Senza «direzione»: una riga basta |
 
 **Configurazione**
 
@@ -607,7 +607,7 @@ erDiagram
 - Una lavorazione richiede **cliente**, **data di ricezione**, **data di consegna** e **stato**. La data di consegna non può precedere quella di ricezione.
 - Il **codice** della lavorazione è univoco a livello di database.
 - Non si possono eliminare valori ancora in uso (uno stato, una tipologia, un dentista con lavorazioni): si possono solo disattivare.
-- Eliminando una lavorazione si eliminano voci, storico e allegati collegati, dopo una conferma esplicita.
+- Eliminando una lavorazione si eliminano voci, storico e allegati collegati, dopo una conferma esplicita (si scrive il codice). Prima viene fatta una copia di sicurezza; i file allegati vanno nel cestino degli allegati (§9.4).
 - Un cliente con lavorazioni si **archivia**. L'eliminazione definitiva è riservata al profilo amministratore, con doppia conferma.
 - Per evitare duplicati, alla creazione il programma **avvisa** se esiste già un cliente o un paziente con un nome molto simile e propone quello esistente.
 
@@ -680,7 +680,8 @@ Per questo resta **consigliato** proteggere l'account di Windows con una passwor
 | Di sicurezza | Prima di ogni aggiornamento del database e di ogni ripristino | `GestionaleLab\backup\` |
 | Manuale | Con il pulsante "Crea una copia ora" | `GestionaleLab\backup\` |
 
-- **Contenuto:** un unico file `.labbackup` con il database, gli allegati e una scheda descrittiva (versione, data, codici di controllo).
+- **Contenuto:** un unico file `.labbackup` con il database e una scheda descrittiva (versione, data, codici di controllo).
+- **Allegati (decisione del 18 dicembre 2026):** non entrano nelle copie. Foto e scansioni pesano molto: copiarle ogni giorno per 14 giorni riempirebbe il disco. Restano una volta sola nella cartella `allegati`. Un file tolto da una lavorazione, o di una lavorazione eliminata, va nel **cestino degli allegati** (`allegati\cestino\AAAA-MM-GG\`) e si cancella dopo 14 giorni, come le copie: ripristinando una copia, i suoi allegati si ritrovano (se un file è nel cestino, all'apertura torna al suo posto).
 - **Verifica:** ogni backup viene **verificato** subito dopo la creazione, con un controllo di integrità del database e dei codici di controllo.
 - **Conservazione:** le copie degli ultimi 14 giorni. Le più vecchie vengono eliminate in automatico.
 - **Ripristino guidato:**
@@ -758,7 +759,7 @@ Lo sviluppo procede per **moduli**. Ogni modulo si chiude con: test automatici s
 
 Il backup è già nel modulo 0: nessun dato reale deve essere inserito prima che esista un backup funzionante.
 
-**Avanzamento (16 dicembre 2026):** moduli 0 e 1 pronti. L'installer viene creato da GitHub Actions a ogni modifica del programma (`.github/workflows/installer.yml`).
+**Avanzamento (18 dicembre 2026):** moduli 0, 1 e 2 pronti. Il cedolino si stampa dalla scheda della lavorazione; la stampa di tutti i cedolini del giro arriva con il modulo 3. L'installer viene creato da GitHub Actions a ogni modifica del programma (`.github/workflows/installer.yml`).
 
 **Aggiornamenti del programma:** fino al modulo 5 si aggiorna a mano, scaricando il nuovo installer da GitHub e installandolo sopra la versione precedente. I dati restano nella loro cartella; all'apertura il programma fa una copia di sicurezza e aggiorna il database da solo.
 

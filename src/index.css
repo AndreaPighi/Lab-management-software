@@ -317,9 +317,11 @@ body {
   print-color-adjust: exact;
 }
 @media print {
+  /* Margine zero: così il browser non aggiunge data, titolo e indirizzo in cima e in fondo.
+     Il margine vero è dentro il cedolino. */
   @page {
     size: A5;
-    margin: 10mm;
+    margin: 0;
   }
   html,
   body {
@@ -333,7 +335,7 @@ body {
   }
   .area-stampa .cedolino {
     max-width: none;
-    padding: 0;
+    padding: 10mm;
     box-shadow: none;
     break-after: page;
   }

@@ -54,11 +54,13 @@ pub fn run() {
             log::info!("avvio della versione {versione}");
             app.manage(Stato::avvia(cartella, versione));
 
-            // Copia automatica all'avvio e poi un controllo ogni ora (per chi lascia il programma aperto per giorni).
+            // Copia automatica e pulizia del cestino degli allegati all'avvio, poi un controllo ogni ora
+            // (per chi lascia il programma aperto per giorni).
             let handle = app.handle().clone();
             std::thread::spawn(move || {
                 loop {
                     handle.state::<Stato>().copia_automatica_se_serve();
+                    handle.state::<Stato>().pulisci_allegati();
                     std::thread::sleep(Duration::from_secs(60 * 60));
                 }
             });
@@ -106,6 +108,10 @@ pub fn run() {
             commands::lavorazioni::crea_rifacimento,
             commands::lavorazioni::elimina_lavorazione,
             commands::lavorazioni::salva_laboratorio_esterno,
+            commands::allegati::aggiungi_allegato,
+            commands::allegati::apri_allegato,
+            commands::allegati::mostra_allegato,
+            commands::allegati::togli_allegato,
         ])
         .run(tauri::generate_context!())
         .expect("impossibile avviare il programma");

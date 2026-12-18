@@ -12,6 +12,7 @@ const MIGRAZIONI: &[&str] = &[
     include_str!("../migrations/0001_fondamenta.sql"),
     include_str!("../migrations/0002_clienti.sql"),
     include_str!("../migrations/0003_lavorazioni.sql"),
+    include_str!("../migrations/0004_allegati.sql"),
 ];
 
 pub const VERSIONE_SCHEMA: i64 = MIGRAZIONI.len() as i64;
