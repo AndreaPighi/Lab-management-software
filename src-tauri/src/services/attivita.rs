@@ -519,15 +519,17 @@ pub fn sincronizza(conn: &Connection, lavorazione: &str, autore: &Sessione) -> R
 /// Le attività con promemoria arrivate alla scadenza e non ancora avvisate (§3.1): si segnano come
 /// avvisate, così la notifica di Windows compare una volta sola. Senza ora, l'avviso è alle 9.
 /// Quelle scadute da più di una settimana non si avvisano più: restano negli elenchi.
-pub fn promemoria_da_mostrare(conn: &Connection, adesso: NaiveDateTime) -> Risultato<Vec<Attivita>> {
+/// Solo quelle di chi è collegato o di nessuno in particolare: le altre aspettano il loro profilo.
+pub fn promemoria_da_mostrare(conn: &Connection, adesso: NaiveDateTime, utente: &str) -> Risultato<Vec<Attivita>> {
     let ora = adesso.format("%Y-%m-%dT%H:%M").to_string();
     let limite = (adesso.date() - chrono::Duration::days(7)).format(FORMATO_DATA).to_string();
     let mut st = conn.prepare(&format!(
         "{SELEZIONE} WHERE t.remind = 1 AND t.reminded_at IS NULL AND t.completed_at IS NULL AND t.due_on >= ?2
            AND t.due_on || 'T' || COALESCE(t.due_time, '09:00') <= ?1
+           AND (t.assigned_to IS NULL OR t.assigned_to = ?3)
          ORDER BY t.due_on, t.due_time"
     ))?;
-    let v: Vec<Attivita> = st.query_map(params![ora, limite], da_riga)?.collect::<rusqlite::Result<_>>()?;
+    let v: Vec<Attivita> = st.query_map(params![ora, limite, utente], da_riga)?.collect::<rusqlite::Result<_>>()?;
     let quando = adesso_utc();
     for a in &v {
         conn.execute("UPDATE tasks SET reminded_at = ?2 WHERE id = ?1", params![a.id, quando])?;
@@ -643,8 +645,9 @@ mod test {
     #[test]
     fn promemoria_una_volta_sola() {
         let conn = in_memoria();
-        let (t, _) = sessioni(&conn);
+        let (t, s) = sessioni(&conn);
         let istante = |s: &str| NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M").unwrap();
+        let promemoria_da_mostrare = |conn: &Connection, adesso| promemoria_da_mostrare(conn, adesso, &t.utente.id);
         let dati = |titolo: &str, giorno: &str, ora: Option<&str>| DatiAttivita {
             tipo_id: "ta-chiamata".into(),
             titolo: titolo.into(),
@@ -665,6 +668,11 @@ mod test {
         // Spostata a più tardi: avvisa di nuovo alla nuova ora.
         salva(&conn, Some(&a.id), &dati("Chiamare alle 10", "2026-12-18", Some("15:00")), &t).unwrap();
         assert_eq!(promemoria_da_mostrare(&conn, istante("2026-12-18T15:00")).unwrap().len(), 1);
+
+        // Assegnata al segretario: aspetta lui, anche se intanto è collegato il titolare.
+        salva(&conn, None, &DatiAttivita { assegnata_a: Some(s.utente.id.clone()), ..dati("Per il segretario", "2026-12-18", Some("16:00")) }, &t).unwrap();
+        assert!(promemoria_da_mostrare(&conn, istante("2026-12-18T16:30")).unwrap().is_empty());
+        assert_eq!(super::promemoria_da_mostrare(&conn, istante("2026-12-18T16:30"), &s.utente.id).unwrap().len(), 1);
     }
 
     #[test]

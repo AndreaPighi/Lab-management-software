@@ -17,7 +17,7 @@ const TAPPE = [
   { nome: 'Clienti: studi, dentisti e pazienti', pronta: true },
   { nome: 'Lavorazioni, schema dell’arcata e cedolino', pronta: true },
   { nome: 'Giro delle consegne e dei ritiri, attività', pronta: true },
-  { nome: 'Agenda e promemoria', pronta: false },
+  { nome: 'Agenda e promemoria', pronta: true },
   { nome: 'Pagina Oggi, ricerca e riepiloghi', pronta: false },
 ]
 

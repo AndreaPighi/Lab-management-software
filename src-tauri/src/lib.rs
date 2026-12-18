@@ -29,6 +29,7 @@ pub fn run() {
         }))
         // Collegamenti aperti dall'utente (WhatsApp, email, mappe) nel programma predefinito di Windows.
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             // Solo in sviluppo: GESTIONALE_CARTELLA_PROVA sceglie un'altra cartella per le prove automatiche.
             let nome = match std::env::var("GESTIONALE_CARTELLA_PROVA") {

@@ -53,7 +53,7 @@ function useConteggi() {
 }
 
 /** Nel programma desktop, le sezioni già costruite. Le altre si vedono nel menu ma non si aprono ancora. */
-const SEZIONI_PRONTE = ['/', '/lavorazioni', '/giro', '/attivita', '/clienti', '/impostazioni']
+const SEZIONI_PRONTE = ['/', '/lavorazioni', '/giro', '/agenda', '/attivita', '/clienti', '/impostazioni']
 
 function VoceNavigazione({
   a,
@@ -281,7 +281,7 @@ export function Struttura() {
             >
               <VoceMenu icona={<ClipboardPlus />} scorciatoia="N" onSeleziona={() => crea.lavorazione()}>Lavorazione</VoceMenu>
               <VoceMenu icona={<PackageOpen />} scorciatoia="R" onSeleziona={() => crea.ritiro()}>Ritiro da fare</VoceMenu>
-              {!DESKTOP && <VoceMenu icona={<CalendarPlus />} scorciatoia="A" onSeleziona={() => crea.impegno()}>Appuntamento</VoceMenu>}
+              <VoceMenu icona={<CalendarPlus />} scorciatoia="A" onSeleziona={() => crea.impegno()}>Appuntamento</VoceMenu>
               <VoceMenu icona={<ListChecks />} scorciatoia="T" onSeleziona={() => crea.attivita()}>Attività</VoceMenu>
               {!DESKTOP && <SeparatoreMenu />}
               {!DESKTOP && <VoceMenu icona={<Users />}>Cliente</VoceMenu>}

@@ -11,6 +11,8 @@ interface Avviso {
   testo: string
   tipo: 'successo' | 'info' | 'errore'
   annulla?: () => void
+  /** Millisecondi prima che sparisca, se diversi dal solito. */
+  durata?: number
 }
 
 const Contesto = createContext<(a: Omit<Avviso, 'id'>) => void>(() => {})
@@ -28,7 +30,7 @@ export function FornitoreAvvisi({ children }: { children: ReactNode }) {
     (a: Omit<Avviso, 'id'>) => {
       const id = ++progressivo
       setAvvisi((prec) => [...prec.slice(-2), { ...a, id }])
-      setTimeout(() => chiudi(id), a.annulla || a.tipo === 'errore' ? 7000 : 4000)
+      setTimeout(() => chiudi(id), a.durata ?? (a.annulla || a.tipo === 'errore' ? 7000 : 4000))
     },
     [chiudi],
   )

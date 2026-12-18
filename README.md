@@ -33,8 +33,10 @@ Il programma vero è un'applicazione [Tauri](https://tauri.app): interfaccia Rea
 - **Sezioni già collegate ai dati:** accesso, profili e permessi, dati del laboratorio, copie di sicurezza,
   clienti (studi e privati, dentisti e contatti, pazienti, comunicazioni, etichette, archiviazione),
   lavorazioni (elenco e lavagna, scheda con schema dell'arcata, stati e storico, materiale ricevuto,
-  allegati, laboratorio esterno, rifacimenti, sospensioni, cedolino di consegna da stampare).
-  Le altre (agenda, giro, riepiloghi…) compaiono nel menu come "presto" e arrivano con i moduli successivi.
+  allegati, laboratorio esterno, rifacimenti, sospensioni, cedolino di consegna da stampare),
+  giro delle consegne e dei ritiri, attività, agenda (appuntamenti, consegne e attività da trascinare)
+  e promemoria con notifica di Windows.
+  Le altre (pagina Oggi, riepiloghi…) compaiono nel menu come "presto" e arrivano con i moduli successivi.
 - **Installer:** GitHub lo crea da solo a ogni modifica del programma (pagina *Actions* → ultima esecuzione →
   *Artifacts* → `installer-windows`). Per una versione ufficiale: aggiornare il numero di versione in
   `src-tauri/tauri.conf.json` e pubblicare l'etichetta corrispondente (es. `v0.2.0`): l'installer viene allegato alla *Release*.

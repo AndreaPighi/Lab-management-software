@@ -172,8 +172,9 @@ Le funzionalità sono divise in tre gruppi: **Versione 1** (la prima versione da
 - Ogni impegno ha:
   - titolo, data, ora di inizio e di fine;
   - cliente, dentista o lavorazione collegati;
-  - descrizione, note, priorità;
-  - stato: da fare, in corso, completato o annullato.
+  - luogo e note;
+  - un segno di **fatto** (un impegno annullato si elimina).
+- Le consegne, i ritiri e le attività si spostano di giorno (e di ora) trascinandoli anche nell'agenda; uno spostamento non valido (per esempio una consegna prima della ricezione) viene rifiutato e l'elemento torna al suo posto.
 - Orari di lavoro, giorni lavorativi, **festività italiane** (calcolate in automatico, Pasqua compresa) e **chiusure** (per esempio ad agosto) impostabili.
 
 #### Attività e promemoria
@@ -577,8 +578,9 @@ erDiagram
 
 | Tabella | Contenuto | Campi principali |
 |---|---|---|
-| `events` | Impegni in agenda | `event_type_id`, `title`, `starts_at`, `ends_at`, `all_day`, `client_id`, `contact_id`, `job_id`, `location`, `description`, `notes`, `priority_id`, `status` (todo/in_progress/done/cancelled) |
-| `tasks` | Attività e tappe del giro | `activity_type_id`, `title`, `due_on`, `due_time`, `client_id`, `contact_id`, `job_id`, `assigned_to`, `priority_id`, `status`, `remind_at`, `route_order`, `address`, `notes`, `completed_at` |
+| `events` | Impegni in agenda | `event_type_id`, `title`, `starts_at`, `ends_at` (ora locale; tutto il giorno: dalla mezzanotte alla mezzanotte dopo l'ultimo giorno), `all_day`, `client_id`, `contact_id`, `job_id`, `location`, `description`, `done` |
+| `tasks` | Attività e tappe del giro (ritiri e altre tappe; le consegne vengono dalle lavorazioni) | `activity_type_id`, `title`, `due_on`, `due_time`, `client_id`, `contact_id`, `job_id`, `assigned_to` (vuoto: chiunque), `priority_id`, `remind` e `reminded_at` (il promemoria si mostra una volta sola, a chi è assegnata l'attività), `origin` (sospensione/laboratorio esterno: attività automatiche), `no_job` (ritiro senza lavorazione da registrare), `notes`, `completed_at`, `completed_by` |
+| `route_order` | Ordine delle tappe del giro | `day`, `stop` (attività o lavorazione da consegnare), `position` |
 | `communications` | Registro comunicazioni | `client_id`, `contact_id`, `channel` (telefono/WhatsApp/email/di persona), `occurred_at`, `summary`, `created_by`, `job_id` (facoltativo). Senza «direzione»: una riga basta |
 
 **Configurazione**
@@ -588,8 +590,8 @@ erDiagram
 | `job_statuses` | Stati: `name`, `phase` (uno degli 8 gruppi fissi), `color`, `sort_order`, `active` |
 | `priorities` | Priorità: `name`, `level`, `color`, `is_default` |
 | `job_categories`, `job_types` | Categorie e tipologie di lavorazione |
-| `activity_types` | Tipi di attività: `name`, `color`, `icon`, `route_kind` (ritiro/consegna/altra tappa/nessuna) |
-| `event_types` | Tipi di impegno con colore |
+| `activity_types` | Tipi di attività: `name`, `tone` (colore), `route_kind` (ritiro/altra tappa/nessuna), `sort_order`, `active` |
+| `event_types` | Tipi di impegno: `name`, `tone` (colore), `sort_order`, `active` |
 | `lookup_values` | Elenchi semplici personalizzabili: materiali, colori, voci di materiale ricevuto, motivi di rifacimento, etichette |
 | `custom_fields`, `custom_field_values` | Campi personalizzati e relativi valori (per lavorazioni e clienti, anche solo per certe tipologie) |
 | `closures` | Chiusure e ferie |
@@ -759,7 +761,7 @@ Lo sviluppo procede per **moduli**. Ogni modulo si chiude con: test automatici s
 
 Il backup è già nel modulo 0: nessun dato reale deve essere inserito prima che esista un backup funzionante.
 
-**Avanzamento (18 dicembre 2026):** moduli 0, 1 e 2 pronti. Del modulo 3 sono pronti il giro (consegne, ritiri e altre tappe, ordine trascinabile, percorso nelle mappe, stampa di tutti i cedolini del giorno, ritiri da registrare) e le attività (tasto T, attività automatiche dalle lavorazioni sospese o affidate all'esterno); mancano agenda e notifiche dei promemoria. L'installer viene creato da GitHub Actions a ogni modifica del programma (`.github/workflows/installer.yml`).
+**Avanzamento (18 dicembre 2026):** moduli 0, 1, 2 e 3 pronti. Il modulo 3 comprende il giro (consegne, ritiri e altre tappe, ordine trascinabile, percorso nelle mappe, stampa di tutti i cedolini del giorno, ritiri da registrare), le attività (tasto T, attività automatiche dalle lavorazioni sospese o affidate all'esterno), l'agenda (giorno, settimana, mese ed elenco; appuntamenti con il tasto A o selezionando una fascia; trascinamento di appuntamenti, consegne e attività) e i promemoria (notifica di Windows e avviso nel programma, controllati ogni minuto). Prossimo: modulo 4. L'installer viene creato da GitHub Actions a ogni modifica del programma (`.github/workflows/installer.yml`).
 
 **Aggiornamenti del programma:** fino al modulo 5 si aggiorna a mano, scaricando il nuovo installer da GitHub e installandolo sopra la versione precedente. I dati restano nella loro cartella; all'apertura il programma fa una copia di sicurezza e aggiorna il database da solo.
 

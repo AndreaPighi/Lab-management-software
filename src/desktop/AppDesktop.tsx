@@ -3,12 +3,13 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router'
 import { AlertTriangle, RotateCw } from 'lucide-react'
 import { api, ErroreApi } from '../api/desktop'
 import { azioniDesktop, leggiDesktop, useDesktop } from '../api/sessione-desktop'
-import { FornitoreAvvisi } from '../components/avvisi'
+import { FornitoreAvvisi, useAvviso } from '../components/avvisi'
 import { Logo } from '../components/marchio'
 import { Pulsante } from '../components/ui'
 import { SchermataAccesso } from '../features/accesso/Accesso'
 import { Impostazioni } from '../features/impostazioni/Impostazioni'
 import { Struttura } from '../features/layout/Struttura'
+import { Agenda } from './agenda/Agenda'
 import { ElencoAttivita } from './attivita/ElencoAttivita'
 import { Benvenuto } from './Benvenuto'
 import { FornitoreCreazioneDesktop } from './CreazioneDesktop'
@@ -91,6 +92,7 @@ export function AppDesktop() {
     <HashRouter>
       <BloccoAutomatico minuti={avvio.preferenze?.bloccoMinuti ?? 15} />
       <FornitoreAvvisi>
+        <Promemoria />
         <FornitoreCreazioneDesktop>
           <Routes>
             <Route element={<Struttura />}>
@@ -98,6 +100,7 @@ export function AppDesktop() {
               <Route path="lavorazioni" element={<ElencoLavorazioni />} />
               <Route path="lavorazioni/:id" element={<SchedaLavorazioneDesktop />} />
               <Route path="giro" element={<Giro />} />
+              <Route path="agenda" element={<Agenda />} />
               <Route path="attivita" element={<ElencoAttivita />} />
               <Route path="clienti" element={<ElencoClienti />} />
               <Route path="clienti/:id" element={<SchedaClienteDesktop />} />
@@ -110,6 +113,35 @@ export function AppDesktop() {
       </FornitoreAvvisi>
     </HashRouter>
   )
+}
+
+/**
+ * Promemoria delle attività: all'avvio e poi ogni minuto si chiede al programma quali sono arrivati
+ * all'ora. Il programma mostra la notifica di Windows; qui compare anche l'avviso nella finestra.
+ */
+function Promemoria() {
+  const avviso = useAvviso()
+  useEffect(() => {
+    let attivo = true
+    const controlla = () =>
+      api.promemoria().then(
+        (v) => {
+          if (!attivo) return
+          for (const a of v) {
+            const dettagli = [a.cliente, a.ora && `alle ${a.ora}`].filter(Boolean).join(' · ')
+            avviso({ tipo: 'info', testo: `Promemoria: ${a.titolo}${dettagli ? ` (${dettagli})` : ''}`, durata: 30_000 })
+          }
+        },
+        (err) => console.warn('promemoria non controllati', err),
+      )
+    void controlla()
+    const t = setInterval(() => void controlla(), 60_000)
+    return () => {
+      attivo = false
+      clearInterval(t)
+    }
+  }, [avviso])
+  return null
 }
 
 /** Blocca il programma dopo un periodo senza uso (Impostazioni → Profili). */

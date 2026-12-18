@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ContestoCreazione, scorciatoiaValida, type Apertura, type Precompilazione } from '../features/layout/creazione-contesto'
+import { DialogoImpegno, type PrecompilaImpegno } from './agenda/DialogoImpegno'
 import { DialogoAttivita, DialogoRitiro } from './attivita/dialoghi'
 import { DialogoLavorazione } from './lavorazioni/DialogoLavorazione'
 
@@ -7,10 +8,11 @@ type Finestra =
   | { tipo: 'lavorazione'; dati: Precompilazione }
   | { tipo: 'ritiro'; clienteId?: string }
   | { tipo: 'attivita'; clienteId?: string; lavorazioneId?: string }
+  | { tipo: 'impegno'; dati: PrecompilaImpegno }
 
 /**
  * Creazioni rapide nel programma desktop, da ogni schermata:
- * N = lavorazione, R = ritiro da fare, T = attività. Gli appuntamenti arrivano con l'agenda.
+ * N = lavorazione, R = ritiro da fare, T = attività, A = appuntamento.
  */
 export function FornitoreCreazioneDesktop({ children }: { children: ReactNode }) {
   const [finestra, setFinestra] = useState<Finestra | null>(null)
@@ -18,7 +20,7 @@ export function FornitoreCreazioneDesktop({ children }: { children: ReactNode })
   const valore: Apertura = {
     lavorazione: (dati) => setFinestra({ tipo: 'lavorazione', dati: dati ?? {} }),
     ritiro: (dati) => setFinestra({ tipo: 'ritiro', clienteId: dati?.clienteId }),
-    impegno: () => {},
+    impegno: (dati) => setFinestra({ tipo: 'impegno', dati: dati ?? {} }),
     attivita: (dati) => setFinestra({ tipo: 'attivita', clienteId: dati?.clienteId, lavorazioneId: dati?.lavorazioneId }),
   }
 
@@ -27,6 +29,7 @@ export function FornitoreCreazioneDesktop({ children }: { children: ReactNode })
       n: { tipo: 'lavorazione', dati: {} },
       r: { tipo: 'ritiro' },
       t: { tipo: 'attivita' },
+      a: { tipo: 'impegno', dati: {} },
     }
     const tasto = (e: KeyboardEvent) => {
       const f = tasti[e.key.toLowerCase()]
@@ -55,6 +58,7 @@ export function FornitoreCreazioneDesktop({ children }: { children: ReactNode })
       {finestra?.tipo === 'attivita' && (
         <DialogoAttivita clienteIniziale={finestra.clienteId} lavorazioneIniziale={finestra.lavorazioneId} onChiudi={chiudi} />
       )}
+      {finestra?.tipo === 'impegno' && <DialogoImpegno precompila={finestra.dati} onChiudi={chiudi} />}
     </ContestoCreazione.Provider>
   )
 }

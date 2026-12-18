@@ -1,7 +1,8 @@
 //! Comandi del modulo 3: attività e promemoria, giro del giorno, agenda.
 
 use chrono::{Local, NaiveDate};
-use tauri::State;
+use tauri::{AppHandle, State};
+use tauri_plugin_notification::NotificationExt;
 
 use crate::errore::Risultato;
 use crate::services::agenda::{self, DatiImpegno, Impegno, Periodo};
@@ -68,11 +69,20 @@ pub async fn ritiro_senza_lavorazione(stato: State<'_, Stato>, id: String) -> Ri
     stato.con_db(|conn| attivita::ritiro_senza_lavorazione(conn, &id, &s))
 }
 
-/// Le attività con promemoria arrivate alla scadenza: l'interfaccia le mostra come notifiche.
+/// Le attività con promemoria arrivate alla scadenza, per chi è collegato. Ognuna diventa una
+/// notifica di Windows (una volta sola) e torna all'interfaccia, che la mostra anche nel programma.
 #[tauri::command]
-pub async fn promemoria(stato: State<'_, Stato>) -> Risultato<Vec<Attivita>> {
-    stato.sessione()?;
-    stato.con_db(|conn| attivita::promemoria_da_mostrare(conn, Local::now().naive_local()))
+pub async fn promemoria(app: AppHandle, stato: State<'_, Stato>) -> Risultato<Vec<Attivita>> {
+    let s = stato.sessione()?;
+    let v = stato.con_db(|conn| attivita::promemoria_da_mostrare(conn, Local::now().naive_local(), &s.utente.id))?;
+    for a in &v {
+        let dettagli = [a.cliente.clone(), a.ora.as_ref().map(|o| format!("alle {o}"))].into_iter().flatten().collect::<Vec<_>>().join(" · ");
+        let testo = if dettagli.is_empty() { a.titolo.clone() } else { format!("{}\n{dettagli}", a.titolo) };
+        if let Err(e) = app.notification().builder().title("Promemoria").body(testo).show() {
+            log::warn!("notifica del promemoria non mostrata: {e}");
+        }
+    }
+    Ok(v)
 }
 
 /* ------------------------------------------------------------------ Giro */
