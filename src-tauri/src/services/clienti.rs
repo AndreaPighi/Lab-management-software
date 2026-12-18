@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use super::accesso::{Permesso, Sessione, richiedi};
 use super::registro::registra;
+use super::lavorazioni;
 use super::testo::{self, normalizza, nomi_cliente_simili};
 use super::{adesso_utc, nuovo_id};
 use crate::errore::{Errore, Risultato};
@@ -32,7 +33,7 @@ impl TipoCliente {
             TipoCliente::Privato => "private",
         }
     }
-    fn da_db(v: &str) -> Self {
+    pub(crate) fn da_db(v: &str) -> Self {
         if v == "private" { TipoCliente::Privato } else { TipoCliente::Studio }
     }
 }
@@ -212,6 +213,9 @@ pub struct Comunicazione {
     pub testo: String,
     /// Nome del profilo che l'ha registrata.
     pub autore: Option<String>,
+    pub lavorazione_id: Option<String>,
+    /// Codice della lavorazione collegata, es. 2026-0001.
+    pub lavorazione: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -222,6 +226,9 @@ pub struct DatiComunicazione {
     /// Se manca: adesso.
     pub quando: Option<String>,
     pub testo: String,
+    /// Lavorazione a cui si riferisce, se c'è.
+    #[serde(default)]
+    pub lavorazione_id: Option<String>,
 }
 
 /* ------------------------------------------------------------------ Clienti */
@@ -466,6 +473,12 @@ pub fn archivia(conn: &Connection, id: &str, archiviato: bool, autore: &Sessione
 pub fn elimina(conn: &Connection, id: &str, conferma: &str, autore: &Sessione) -> Risultato<()> {
     richiedi(autore, Permesso::Eliminazioni)?;
     let c = cliente(conn, id)?;
+    if lavorazioni::conta(conn, "client_id", id)? > 0 {
+        return Err(Errore::dominio(
+            "CLIENTE_CON_LAVORAZIONI",
+            "Questo cliente ha delle lavorazioni registrate: non si può eliminare. Si può archiviare.",
+        ));
+    }
     if normalizza(conferma) != normalizza(&c.nome) {
         return Err(Errore::dominio("CONFERMA_ERRATA", "Il nome scritto non corrisponde: il cliente non è stato eliminato."));
     }
@@ -507,7 +520,7 @@ pub fn contatti(conn: &Connection, cliente_id: &str) -> Risultato<Vec<Contatto>>
     Ok(v)
 }
 
-fn contatto(conn: &Connection, id: &str) -> Risultato<Contatto> {
+pub(crate) fn contatto(conn: &Connection, id: &str) -> Risultato<Contatto> {
     conn.query_row(&format!("SELECT {COLONNE_CONTATTO} FROM client_contacts WHERE id = ?1"), [id], contatto_da_riga)
         .optional()?
         .ok_or_else(|| Errore::dominio("CONTATTO_NON_TROVATO", "Questo contatto non esiste più."))
@@ -563,6 +576,12 @@ pub fn salva_contatto(
 
 /// Un contatto inserito per errore si elimina; chi ha smesso di lavorare con lo studio si disattiva.
 pub fn elimina_contatto(conn: &Connection, id: &str, autore: &Sessione) -> Risultato<()> {
+    if lavorazioni::conta(conn, "prescriber_id", id)? > 0 {
+        return Err(Errore::dominio(
+            "CONTATTO_CON_LAVORAZIONI",
+            "Ha prescritto delle lavorazioni: non si può eliminare. Si può segnare come non più attivo.",
+        ));
+    }
     if conn.execute("DELETE FROM client_contacts WHERE id = ?1", [id])? == 0 {
         return Err(Errore::dominio("CONTATTO_NON_TROVATO", "Questo contatto non esiste più."));
     }
@@ -573,14 +592,14 @@ pub fn elimina_contatto(conn: &Connection, id: &str, autore: &Sessione) -> Risul
 
 const FORMATO_QUANDO: &str = "%Y-%m-%dT%H:%M";
 
-pub fn comunicazioni(conn: &Connection, cliente_id: &str) -> Risultato<Vec<Comunicazione>> {
-    let mut st = conn.prepare(
-        "SELECT c.id, c.client_id, c.contact_id, c.channel, c.occurred_at, c.summary, u.display_name
-         FROM communications c LEFT JOIN users u ON u.id = c.created_by
-         WHERE c.client_id = ?1 ORDER BY c.occurred_at DESC, c.created_at DESC",
-    )?;
+fn leggi_comunicazioni(conn: &Connection, condizione: &str, id: &str) -> Risultato<Vec<Comunicazione>> {
+    let mut st = conn.prepare(&format!(
+        "SELECT c.id, c.client_id, c.contact_id, c.channel, c.occurred_at, c.summary, u.display_name, c.job_id, j.code
+         FROM communications c LEFT JOIN users u ON u.id = c.created_by LEFT JOIN jobs j ON j.id = c.job_id
+         WHERE {condizione} ORDER BY c.occurred_at DESC, c.created_at DESC"
+    ))?;
     let v = st
-        .query_map([cliente_id], |r| {
+        .query_map([id], |r| {
             Ok(Comunicazione {
                 id: r.get(0)?,
                 cliente_id: r.get(1)?,
@@ -589,10 +608,21 @@ pub fn comunicazioni(conn: &Connection, cliente_id: &str) -> Risultato<Vec<Comun
                 quando: r.get(4)?,
                 testo: r.get(5)?,
                 autore: r.get(6)?,
+                lavorazione_id: r.get(7)?,
+                lavorazione: r.get(8)?,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(v)
+}
+
+pub fn comunicazioni(conn: &Connection, cliente_id: &str) -> Risultato<Vec<Comunicazione>> {
+    leggi_comunicazioni(conn, "c.client_id = ?1", cliente_id)
+}
+
+/// Comunicazioni collegate a una lavorazione.
+pub fn comunicazioni_lavorazione(conn: &Connection, lavorazione_id: &str) -> Risultato<Vec<Comunicazione>> {
+    leggi_comunicazioni(conn, "c.job_id = ?1", lavorazione_id)
 }
 
 pub fn registra_comunicazione(
@@ -612,6 +642,13 @@ pub fn registra_comunicazione(
             return Err(Errore::dominio("CONTATTO_NON_TROVATO", "Il contatto scelto non è di questo cliente."));
         }
     }
+    let lavorazione_id = dati.lavorazione_id.as_deref().filter(|s| !s.is_empty());
+    if let Some(l) = lavorazione_id {
+        let di: Option<String> = conn.query_row("SELECT client_id FROM jobs WHERE id = ?1", [l], |r| r.get(0)).optional()?;
+        if di.as_deref() != Some(cliente_id) {
+            return Err(Errore::dominio("LAVORAZIONE_NON_TROVATA", "La lavorazione scelta non è di questo cliente."));
+        }
+    }
     let quando = match dati.quando.as_deref().filter(|q| !q.is_empty()) {
         Some(q) => NaiveDateTime::parse_from_str(q, FORMATO_QUANDO)
             .map_err(|_| Errore::dominio("QUANDO", "Data e ora non valide."))?,
@@ -619,9 +656,12 @@ pub fn registra_comunicazione(
     };
     let id = nuovo_id();
     conn.execute(
-        "INSERT INTO communications (id, client_id, contact_id, channel, occurred_at, summary, created_at, created_by)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-        params![id, cliente_id, dati.contatto_id, dati.canale.in_db(), quando.format(FORMATO_QUANDO).to_string(), testo_c, adesso_utc(), autore.utente.id],
+        "INSERT INTO communications (id, client_id, contact_id, channel, occurred_at, summary, created_at, created_by, job_id)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+        params![
+            id, cliente_id, dati.contatto_id, dati.canale.in_db(), quando.format(FORMATO_QUANDO).to_string(), testo_c, adesso_utc(),
+            autore.utente.id, lavorazione_id
+        ],
     )?;
     registra(conn, Some(&autore.utente.id), "comunicazione_registrata", Some("communications"), Some(&id), None)?;
     Ok(comunicazioni(conn, cliente_id)?.into_iter().find(|c| c.id == id).expect("appena inserita"))
@@ -712,7 +752,7 @@ pub(crate) mod test {
             telefono: String::new(), whatsapp: String::new(), email: String::new(), note: String::new(), attivo: true,
         }, &titolare).unwrap();
         registra_comunicazione(&conn, &c.id, &DatiComunicazione {
-            contatto_id: Some(k.id.clone()), canale: Canale::Telefono, quando: Some("2026-12-16T10:30".into()), testo: "Anticipare a giovedì".into(),
+            contatto_id: Some(k.id.clone()), canale: Canale::Telefono, quando: Some("2026-12-16T10:30".into()), testo: "Anticipare a giovedì".into(), lavorazione_id: None,
         }, &segreteria, adesso_locale()).unwrap();
 
         assert!(archivia(&conn, &c.id, true, &segreteria).unwrap().archiviato_il.is_some());
@@ -740,7 +780,7 @@ pub(crate) mod test {
             ruolo: RuoloContatto::Segreteria, titolo: String::new(), nome: "Anna".into(), cognome: String::new(),
             telefono: String::new(), whatsapp: String::new(), email: String::new(), note: String::new(), attivo: true,
         }, &titolare).unwrap();
-        let dati = |contatto: Option<String>, testo: &str| DatiComunicazione { contatto_id: contatto, canale: Canale::Whatsapp, quando: None, testo: testo.into() };
+        let dati = |contatto: Option<String>, testo: &str| DatiComunicazione { contatto_id: contatto, canale: Canale::Whatsapp, quando: None, testo: testo.into(), lavorazione_id: None };
         assert_eq!(registra_comunicazione(&conn, &a.id, &dati(None, "  "), &titolare, adesso_locale()).unwrap_err().codice(), "TESTO");
         assert_eq!(registra_comunicazione(&conn, &a.id, &dati(Some(kb.id), "x"), &titolare, adesso_locale()).unwrap_err().codice(), "CONTATTO_NON_TROVATO");
         let m = registra_comunicazione(&conn, &a.id, &dati(None, "Pronto il lavoro"), &titolare, adesso_locale()).unwrap();

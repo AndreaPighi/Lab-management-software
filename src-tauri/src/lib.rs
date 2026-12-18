@@ -94,6 +94,17 @@ pub fn run() {
             commands::clienti::elimina_paziente,
             commands::clienti::registra_comunicazione,
             commands::clienti::elimina_comunicazione,
+            commands::lavorazioni::elenchi_lavorazioni,
+            commands::lavorazioni::lavorazioni,
+            commands::lavorazioni::scheda_lavorazione,
+            commands::lavorazioni::prossimo_codice,
+            commands::lavorazioni::salva_lavorazione,
+            commands::lavorazioni::cambia_stato_lavorazione,
+            commands::lavorazioni::sposta_consegna,
+            commands::lavorazioni::segna_restituito,
+            commands::lavorazioni::crea_rifacimento,
+            commands::lavorazioni::elimina_lavorazione,
+            commands::lavorazioni::salva_laboratorio_esterno,
         ])
         .run(tauri::generate_context!())
         .expect("impossibile avviare il programma");

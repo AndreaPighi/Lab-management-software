@@ -3,7 +3,9 @@
 pub mod accesso;
 pub mod clienti;
 pub mod copie;
+pub mod elenchi;
 pub mod impostazioni;
+pub mod lavorazioni;
 pub mod pazienti;
 pub mod registro;
 pub mod testo;

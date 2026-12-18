@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use super::accesso::{Permesso, Sessione, richiedi};
 use super::clienti::cliente;
+use super::lavorazioni;
 use super::registro::registra;
 use super::testo::{self, normalizza, nomi_persona_simili};
 use super::{adesso_utc, nuovo_id};
@@ -46,7 +47,7 @@ pub fn pazienti(conn: &Connection, cliente_id: &str) -> Risultato<Vec<Paziente>>
     Ok(v)
 }
 
-fn paziente(conn: &Connection, id: &str) -> Risultato<Paziente> {
+pub(crate) fn paziente(conn: &Connection, id: &str) -> Risultato<Paziente> {
     conn.query_row("SELECT id, client_id, first_name, last_name, sex FROM patients WHERE id = ?1", [id], da_riga)
         .optional()?
         .ok_or_else(|| Errore::dominio("PAZIENTE_NON_TROVATO", "Questo paziente non esiste più."))
@@ -107,6 +108,9 @@ pub fn salva(conn: &Connection, id: Option<&str>, cliente_id: &str, dati: &DatiP
 /// Cancellazione dei dati di un paziente (anche su sua richiesta): riservata a chi può eliminare.
 pub fn elimina(conn: &Connection, id: &str, autore: &Sessione) -> Risultato<()> {
     richiedi(autore, Permesso::Eliminazioni)?;
+    if lavorazioni::conta(conn, "patient_id", id)? > 0 {
+        return Err(Errore::dominio("PAZIENTE_CON_LAVORAZIONI", "Questo paziente ha delle lavorazioni registrate: non si può eliminare."));
+    }
     if conn.execute("DELETE FROM patients WHERE id = ?1", [id])? == 0 {
         return Err(Errore::dominio("PAZIENTE_NON_TROVATO", "Questo paziente non esiste più."));
     }
