@@ -370,6 +370,11 @@ mod test {
     #[test]
     #[ignore = "usa Internet"]
     fn github_risponde() {
-        controlla("0.0.1").unwrap();
+        let nuova = controlla("0.1.0").unwrap().expect("c'è almeno la versione 0.2.0");
+        let file = scarica("0.1.0").unwrap();
+        assert_eq!(Some(fs::metadata(&file).unwrap().len()), nuova.dimensione);
+        assert_eq!(&fs::read(&file).unwrap()[..2], b"MZ", "è un programma di Windows");
+        assert_eq!(controlla(&nuova.versione).unwrap(), None, "chi ha l'ultima non riceve proposte");
+        pulisci();
     }
 }
