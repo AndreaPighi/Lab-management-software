@@ -11,8 +11,8 @@ import { Impostazioni } from '../features/impostazioni/Impostazioni'
 import { Struttura } from '../features/layout/Struttura'
 import { Agenda } from './agenda/Agenda'
 import { ElencoAttivita } from './attivita/ElencoAttivita'
-import { Benvenuto } from './Benvenuto'
 import { FornitoreCreazioneDesktop } from './CreazioneDesktop'
+import { Oggi } from './oggi/Oggi'
 import { ElencoLavorazioni } from './lavorazioni/ElencoLavorazioni'
 import { SchedaLavorazioneDesktop } from './lavorazioni/SchedaLavorazioneDesktop'
 import { ElencoClienti } from './clienti/ElencoClienti'
@@ -96,7 +96,7 @@ export function AppDesktop() {
         <FornitoreCreazioneDesktop>
           <Routes>
             <Route element={<Struttura />}>
-              <Route index element={<Benvenuto />} />
+              <Route index element={<Oggi />} />
               <Route path="lavorazioni" element={<ElencoLavorazioni />} />
               <Route path="lavorazioni/:id" element={<SchedaLavorazioneDesktop />} />
               <Route path="giro" element={<Giro />} />

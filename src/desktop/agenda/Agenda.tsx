@@ -4,7 +4,7 @@
  * anche consegne e attività si spostano di giorno (e di ora) trascinandole.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import FullCalendar from '@fullcalendar/react'
 import dayGridPlugin from '@fullcalendar/daygrid'
 import timeGridPlugin from '@fullcalendar/timegrid'
@@ -91,6 +91,10 @@ export function Agenda() {
   const [impegnoAperto, setImpegnoAperto] = useState<ImpegnoApi | null>(null)
   const [attivitaAperta, setAttivitaAperta] = useState<AttivitaApi | null>(null)
 
+  const [parametri, setParametri] = useSearchParams()
+  const giornoRichiesto = parametri.get('giorno')
+  const impegnoRichiesto = parametri.get('impegno')
+
   useAttivitaCambiate(() => setVersione((v) => v + 1))
   useEffect(() => localStorage.setItem('gl-agenda-vista', vista), [vista])
   useEffect(() => localStorage.setItem('gl-agenda-livelli', JSON.stringify(livelli)), [livelli])
@@ -173,6 +177,22 @@ export function Agenda() {
   }, [dati, ea, livelli, periodo])
 
   const cal = () => calendario.current?.getApi()
+
+  // Dalla ricerca: l'agenda va al giorno dell'appuntamento e ne apre il dettaglio.
+  useEffect(() => {
+    if (!giornoRichiesto || !/^\d{4}-\d{2}-\d{2}$/.test(giornoRichiesto)) return
+    calendario.current?.getApi().gotoDate(giornoRichiesto)
+    if (impegnoRichiesto) {
+      api.agenda(giornoRichiesto, giornoRichiesto).then(
+        (p) => {
+          const i = p.impegni.find((x) => x.id === impegnoRichiesto)
+          if (i) setImpegnoAperto(i)
+        },
+        (err) => avviso({ tipo: 'errore', testo: messaggioErrore(err) }),
+      )
+    }
+    setParametri({}, { replace: true })
+  }, [giornoRichiesto, impegnoRichiesto, setParametri, avviso])
 
   const cambiaVista = (v: Vista) => {
     setVista(v)

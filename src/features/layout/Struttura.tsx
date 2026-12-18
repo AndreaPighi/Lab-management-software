@@ -39,6 +39,7 @@ import { useCreazione } from './creazione-contesto'
 import { RicercaGlobale } from './RicercaGlobale'
 import { DialogoPin } from '../../desktop/ImpostazioniDesktop'
 import { useConteggiDesktop } from '../../desktop/conteggi'
+import { RicercaDesktop } from '../../desktop/Ricerca'
 
 function useConteggi() {
   return useArchivio((s) => {
@@ -202,7 +203,7 @@ export function Struttura() {
 
   useEffect(() => {
     const tasto = (e: KeyboardEvent) => {
-      if (!DESKTOP && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setRicerca(true)
       }
@@ -259,7 +260,7 @@ export function Struttura() {
             <PulsanteIcona etichetta={ridotto ? 'Espandi il menu' : 'Riduci il menu'} onClick={() => setRidotto((r) => !r)}>
               {ridotto ? <PanelLeft /> : <PanelLeftClose />}
             </PulsanteIcona>
-            {!DESKTOP && <button
+            <button
               type="button"
               onClick={() => setRicerca(true)}
               className="flex h-9 w-full max-w-[460px] items-center gap-2.5 rounded-lg border border-line bg-surface-2 px-3 text-left text-[0.92rem] text-fg-3 transition-colors hover:border-line-strong hover:text-fg-2"
@@ -270,7 +271,7 @@ export function Struttura() {
                 <Kbd>Ctrl</Kbd>
                 <Kbd>K</Kbd>
               </span>
-            </button>}
+            </button>
             <div className="flex-1" />
             <Menu
               innesco={
@@ -295,7 +296,11 @@ export function Struttura() {
           </main>
         </div>
       </div>
-      <RicercaGlobale aperta={ricerca} onChiudi={() => setRicerca(false)} />
+      {DESKTOP ? (
+        <RicercaDesktop aperta={ricerca} onChiudi={() => setRicerca(false)} />
+      ) : (
+        <RicercaGlobale aperta={ricerca} onChiudi={() => setRicerca(false)} />
+      )}
     </div>
   )
 }
