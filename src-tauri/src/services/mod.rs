@@ -2,6 +2,7 @@
 
 pub mod accesso;
 pub mod agenda;
+pub mod aggiornamenti;
 pub mod allegati;
 pub mod attivita;
 pub mod campi;

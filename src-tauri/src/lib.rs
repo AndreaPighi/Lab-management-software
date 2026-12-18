@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use tauri::Manager;
+use tauri::utils::config::AppDirectoriesOverride;
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
 
 use stato::Stato;
@@ -31,10 +32,14 @@ fn cartella_portatile() -> Option<PathBuf> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    if let Some(dati) = cartella_portatile().filter(|d| d.is_dir()) {
-        // Anche i file di lavoro della finestra restano nella cartella portatile, non sul PC.
-        // SAFETY: è la prima istruzione del programma, non c'è ancora nessun altro thread.
-        unsafe { std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", dati.join("interfaccia")) };
+    let mut contesto: tauri::Context<tauri::Wry> = tauri::generate_context!();
+    if let Some(dati) = cartella_portatile() {
+        // Un'identità sua: si può aprire anche mentre è aperto il programma installato.
+        contesto.config_mut().identifier.push_str(".portatile");
+        // Anche i file di lavoro della finestra restano nella cartella portatile, non sul PC
+        // (se la cartella manca c'è solo la spiegazione da mostrare: bastano i file temporanei).
+        let interfaccia = if dati.is_dir() { dati.join("interfaccia") } else { std::env::temp_dir().join("gestionale-portatile") };
+        contesto.config_mut().app.app_directories_override = Some(AppDirectoriesOverride::Root(interfaccia.into()));
     }
     tauri::Builder::default()
         // Un solo programma aperto alla volta: un secondo avvio riporta in primo piano la finestra esistente.
@@ -82,6 +87,9 @@ pub fn run() {
             let versione = app.package_info().version.to_string();
             log::info!("avvio della versione {versione}");
             app.manage(Stato::avvia(cartella, dimostrativa, versione, portatile.is_some()));
+
+            // L'installer dell'ultimo aggiornamento non serve più.
+            services::aggiornamenti::pulisci();
 
             // Copia automatica e pulizia del cestino degli allegati all'avvio, poi un controllo ogni ora
             // (per chi lascia il programma aperto per giorni).
@@ -137,6 +145,8 @@ pub fn run() {
             commands::ripristina_copia,
             commands::entra_in_dimostrazione,
             commands::esci_da_dimostrazione,
+            commands::controlla_aggiornamenti,
+            commands::installa_aggiornamento,
             commands::apri_cartella,
             commands::clienti::clienti,
             commands::clienti::scheda_cliente,
@@ -186,6 +196,6 @@ pub fn run() {
             commands::agenda::completa_impegno,
             commands::agenda::elimina_impegno,
         ])
-        .run(tauri::generate_context!())
+        .run(contesto)
         .expect("impossibile avviare il programma");
 }

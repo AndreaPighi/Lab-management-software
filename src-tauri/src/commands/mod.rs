@@ -11,11 +11,12 @@ pub mod riepiloghi;
 
 use chrono::{Local, Utc};
 use serde::{Deserialize, Serialize};
-use tauri::State;
+use tauri::{AppHandle, State};
 use tauri::ipc::{InvokeBody, Request};
 
 use crate::errore::{Errore, Risultato};
 use crate::services::accesso::{self, DatiProfilo, Permesso, PermessiRuoli, Profilo, Ruolo, Sessione};
+use crate::services::aggiornamenti::{self, NuovaVersione};
 use crate::services::copie::{self, Contenuto, Copia, EsameCopia, TipoCopia};
 use crate::services::campi::{self, Campo, DatiCampo};
 use crate::services::privacy::{self, Privacy};
@@ -406,4 +407,49 @@ pub async fn entra_in_dimostrazione(stato: State<'_, Stato>) -> Risultato<()> {
 #[tauri::command]
 pub async fn esci_da_dimostrazione(stato: State<'_, Stato>) -> Risultato<()> {
     stato.esci_da_dimostrazione()
+}
+
+/* ------------------------------------------------------------------ Aggiornamenti del programma */
+
+fn puo_aggiornare(stato: &Stato) -> Risultato<()> {
+    accesso::richiedi(&stato.sessione()?, Permesso::Impostazioni)?;
+    if stato.dimostrativo() {
+        return Err(Errore::dominio("DIMOSTRAZIONE", "Torna ai dati veri per aggiornare il programma."));
+    }
+    Ok(())
+}
+
+/// Chiede a GitHub se c'è una versione più recente. Solo quando si preme il pulsante.
+#[tauri::command]
+pub async fn controlla_aggiornamenti(stato: State<'_, Stato>) -> Risultato<Option<NuovaVersione>> {
+    puo_aggiornare(&stato)?;
+    let in_uso = stato.programma.clone();
+    in_disparte(move || aggiornamenti::controlla(&in_uso)).await
+}
+
+/// Scarica e verifica l'installer, fa una copia di sicurezza, lo avvia e chiude il programma.
+/// L'installer lo riapre da solo quando ha finito.
+#[tauri::command]
+pub async fn installa_aggiornamento(app: AppHandle, stato: State<'_, Stato>) -> Risultato<()> {
+    puo_aggiornare(&stato)?;
+    if stato.portatile {
+        return Err(Errore::dominio("PORTATILE", "La versione portatile si aggiorna sostituendo il programma con quello nuovo."));
+    }
+    let in_uso = stato.programma.clone();
+    let installer = in_disparte(move || aggiornamenti::scarica(&in_uso)).await?;
+    if cfg!(debug_assertions) {
+        return Err(Errore::dominio("SVILUPPO", "Installer scaricato e verificato. In sviluppo non si installa."));
+    }
+    stato.con_db(|conn| {
+        copie::crea(conn, &stato.cartella_copie(), TipoCopia::Sicurezza, &stato.programma, Local::now().naive_local())
+    })?;
+    log::info!("aggiornamento: avvio dell'installer");
+    aggiornamenti::avvia(&installer)?;
+    app.exit(0);
+    Ok(())
+}
+
+/// Un lavoro che aspetta la rete, senza fermare gli altri comandi.
+async fn in_disparte<T: Send + 'static>(f: impl FnOnce() -> Risultato<T> + Send + 'static) -> Risultato<T> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| Errore::Interno(e.to_string()))?
 }

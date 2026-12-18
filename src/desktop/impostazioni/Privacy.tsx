@@ -70,7 +70,7 @@ export function PrivacyDesktop() {
       <div className="mb-5">
         <h2 className="text-[1.2rem] font-semibold text-fg">Privacy</h2>
         <p className="mt-1 max-w-2xl text-fg-2">
-          Il programma non si collega a Internet e non invia dati a nessuno. Del paziente si registrano solo nome, cognome, sesso ed età; il registro delle modifiche non contiene mai i suoi dati.
+          Il programma non invia dati a nessuno. Si collega a Internet solo quando premi «Controlla aggiornamenti», per chiedere se c’è una nuova versione. Del paziente si registrano solo nome, cognome, sesso ed età; il registro delle modifiche non contiene mai i suoi dati.
         </p>
       </div>
       <Scheda titolo="Anonimizzazione dei pazienti" icona={<ShieldCheck />}>

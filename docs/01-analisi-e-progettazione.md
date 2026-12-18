@@ -666,11 +666,12 @@ Questo però **non lo rende "conforme al GDPR" in sé**: la conformità riguarda
 
 - **Minimizzazione:** del paziente si registrano solo nome, cognome, sesso ed età. Nessuna data di nascita, nessun dato clinico, nessuna immagine radiografica prevista.
 - **Nessuna comunicazione verso l'esterno:**
-  - il programma non si collega a Internet;
+  - il programma non si collega mai a Internet da solo;
   - nessuna telemetria, nessuna statistica d'uso, nessun controllo automatico degli aggiornamenti;
+  - l'unico collegamento è «Controlla aggiornamenti», quando il titolare lo preme: chiede a GitHub l'ultima versione pubblicata e non invia nessun dato (§11);
   - le regole di sicurezza del programma impediscono all'interfaccia di caricare risorse dalla rete.
 
-  Le uniche eccezioni sono i collegamenti aperti **dall'utente** (WhatsApp, mappe), che si aprono nel browser.
+  I collegamenti che apre l'utente (WhatsApp, email, mappe) si aprono nel browser o nel programma predefinito di Windows.
 - **Registro delle modifiche:** ogni operazione registra chi l'ha fatta e quando.
 - **Log tecnici senza dati personali.**
 - **Anonimizzazione facoltativa** (disattivata in partenza): un'impostazione permette di sostituire nome e cognome dei pazienti con le iniziali quando **tutti** i loro lavori sono consegnati o annullati da più di un periodo scelto (da 1 a 10 anni).
@@ -764,12 +765,20 @@ Restano solo le copie automatiche nella cartella del programma, sullo stesso PC:
 
 - **Installer `.exe`:** creato automaticamente da GitHub Actions su un computer Windows a ogni nuova versione. Si scarica dalla pagina *Releases* della repository.
 - **Avviso di Windows SmartScreen:** il programma non avrà la firma digitale (scelta confermata). Al primo avvio dell'installer Windows mostrerà "Windows ha protetto il PC": basta cliccare **Ulteriori informazioni → Esegui comunque**. Le istruzioni per l'installazione lo spiegheranno con le immagini.
-- **Versione portatile:** un archivio `.zip` con il programma e la cartella `dati\` accanto. Non richiede installazione ed è utile per provarlo o per portarlo su una chiavetta. Funziona su Windows 10 e 11 aggiornati, dove WebView2 è già presente.
-- **Aggiornamenti manuali** (nessun controllo automatico via Internet):
-  1. si scarica il nuovo installer;
-  2. lo si avvia;
-  3. i dati restano intatti;
-  4. al primo avvio il database si aggiorna da solo, dopo un backup automatico.
+- **Versione portatile:** un archivio `.zip` con il programma, la cartella `dati\` e un file LEGGIMI. Non si installa: si estrae e si apre. Serve per provare il programma; per il lavoro di tutti i giorni si usa quella installata.
+  - Tiene tutto nella cartella `dati\` che ha accanto e non vede i dati del programma installato; i due si possono aprire insieme.
+  - Se la cartella `dati\` manca (di solito perché il programma è stato aperto da dentro lo `.zip`), lo spiega e non crea niente.
+  - I dati veri dei pazienti non vanno messi su una chiavetta: chi la trova li può leggere.
+  - Funziona su Windows 10 e 11 aggiornati, dove WebView2 è già presente.
+  - La prepara `scripts/portatile.ps1`, anche su GitHub a ogni modifica del programma.
+- **Aggiornamenti su richiesta:** in Impostazioni → Programma il titolare preme «Controlla aggiornamenti». Nessun controllo automatico, nessun account.
+  1. Il programma chiede a GitHub l'ultima versione pubblicata e, se è più recente, la propone.
+  2. Con «Scarica e installa» scarica l'installer e ne controlla dimensione e impronta SHA-256 con quelle dichiarate da GitHub: se non coincidono non installa niente.
+  3. Fa una copia di sicurezza, avvia l'installer e si chiude; l'installer sostituisce il programma e lo riapre.
+  4. Alla riapertura il database si aggiorna da solo, dopo un'altra copia di sicurezza. I dati restano nella loro cartella.
+
+  Resta possibile aggiornare a mano, scaricando il nuovo installer e avviandolo. La versione portatile si aggiorna sostituendo il programma e tenendo la cartella `dati\`.
+- **Come si pubblica una versione:** si aggiorna il numero in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `package.json`, poi si pubblica l'etichetta corrispondente (es. `v0.2.0`). GitHub costruisce installer e versione portatile e li allega alla *Release*: da quel momento «Controlla aggiornamenti» la trova.
 - **Disinstallazione:** rimuove il programma ma **non** i dati. Per eliminare anche i dati bisogna cancellare a mano la cartella dati, come indicato nel manuale.
 
 ---
@@ -790,9 +799,9 @@ Lo sviluppo procede per **moduli**. Ogni modulo si chiude con: test automatici s
 
 Il backup è già nel modulo 0: nessun dato reale deve essere inserito prima che esista un backup funzionante.
 
-**Avanzamento (18 dicembre 2026):** moduli 0, 1, 2, 3 e 4 pronti; del modulo 5 sono pronti le impostazioni complete (elenchi modificabili, agenda e orari), i campi personalizzati, l'anonimizzazione, il ripristino guidato e la modalità dimostrativa; restano la versione portatile e «Controlla aggiornamenti». Il modulo 4 comprende la pagina Oggi (numeri del giorno e riquadri scelti da ogni profilo), la ricerca con Ctrl+K, il riepilogo mensile per dentista (stampa A4 o PDF, Excel), le statistiche di un periodo e l'esportazione in Excel di lavorazioni e clienti. Il modulo 3 comprende il giro (consegne, ritiri e altre tappe, ordine trascinabile, percorso nelle mappe, stampa di tutti i cedolini del giorno, ritiri da registrare), le attività (tasto T, attività automatiche dalle lavorazioni sospese o affidate all'esterno), l'agenda (giorno, settimana, mese ed elenco; appuntamenti con il tasto A o selezionando una fascia; trascinamento di appuntamenti, consegne e attività) e i promemoria (notifica di Windows e avviso nel programma, controllati ogni minuto). L'installer viene creato da GitHub Actions a ogni modifica del programma (`.github/workflows/installer.yml`).
+**Avanzamento (18 dicembre 2026):** moduli da 0 a 5 pronti; resta il modulo 6 (collaudo, manuale, versione 1.0). Il modulo 5 comprende le impostazioni complete (elenchi modificabili, agenda e orari), i campi personalizzati, l'anonimizzazione, il ripristino guidato, la modalità dimostrativa, la versione portatile e «Controlla aggiornamenti». Il modulo 4 comprende la pagina Oggi (numeri del giorno e riquadri scelti da ogni profilo), la ricerca con Ctrl+K, il riepilogo mensile per dentista (stampa A4 o PDF, Excel), le statistiche di un periodo e l'esportazione in Excel di lavorazioni e clienti. Il modulo 3 comprende il giro (consegne, ritiri e altre tappe, ordine trascinabile, percorso nelle mappe, stampa di tutti i cedolini del giorno, ritiri da registrare), le attività (tasto T, attività automatiche dalle lavorazioni sospese o affidate all'esterno), l'agenda (giorno, settimana, mese ed elenco; appuntamenti con il tasto A o selezionando una fascia; trascinamento di appuntamenti, consegne e attività) e i promemoria (notifica di Windows e avviso nel programma, controllati ogni minuto). L'installer viene creato da GitHub Actions a ogni modifica del programma (`.github/workflows/installer.yml`).
 
-**Aggiornamenti del programma:** fino al modulo 5 si aggiorna a mano, scaricando il nuovo installer da GitHub e installandolo sopra la versione precedente. I dati restano nella loro cartella; all'apertura il programma fa una copia di sicurezza e aggiorna il database da solo.
+**Aggiornamenti del programma:** dalla prima versione pubblicata su GitHub si aggiorna con «Controlla aggiornamenti» (§11). L'aggiornamento da una versione pubblicata alla successiva si prova nel modulo 6.
 
 ---
 

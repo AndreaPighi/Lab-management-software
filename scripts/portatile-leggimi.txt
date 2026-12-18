@@ -1,0 +1,27 @@
+GESTIONALE DEL LABORATORIO - VERSIONE PORTATILE
+
+Serve per provare il programma senza installarlo.
+Per il lavoro di tutti i giorni usa la versione installata.
+
+COME SI USA
+1. Estrai tutto il file .zip in una cartella, per esempio sul Desktop
+   (clic destro sul file, poi "Estrai tutto"). Non aprire il programma
+   da dentro lo .zip.
+2. Apri "Gestionale Christian portatile".
+   Se Windows mostra "Windows ha protetto il PC": clic su
+   "Ulteriori informazioni", poi su "Esegui comunque".
+3. Per vedere il programma già pieno di dati inventati, nella prima
+   schermata scegli "Prova con dati inventati".
+
+DA SAPERE
+- Tutto quello che scrivi resta nella cartella "dati" qui accanto: se
+  sposti il programma, sposta anche lei; se la cancelli, i dati si perdono.
+- È separata dal programma installato: non vede e non tocca i suoi dati.
+- Non mettere i dati veri dei pazienti su una chiavetta: se la perdi,
+  li può leggere chiunque.
+- Non cambiare nome al programma: la parola "portatile" gli dice di usare
+  la cartella "dati" qui accanto.
+
+PER AGGIORNARLA
+Scarica il nuovo .zip e sostituisci solo il programma.
+Tieni la cartella "dati" che hai già.

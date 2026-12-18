@@ -1,9 +1,10 @@
-# Costruisce l'installer per Windows su GitHub, senza bisogno di un PC di sviluppo.
+# Costruisce l'installer e la versione portatile per Windows su GitHub, senza bisogno di un PC di sviluppo.
 #
-# - A ogni modifica del programma su main: controlli, prove e installer,
-#   scaricabile dalla pagina "Actions" (sezione "Artifacts") per 30 giorni.
+# - A ogni modifica del programma su main: controlli, prove, installer e versione
+#   portatile, scaricabili dalla pagina "Actions" (sezione "Artifacts") per 30 giorni.
 # - Quando si pubblica una versione con un'etichetta "v0.2.0" (uguale alla versione
-#   scritta in src-tauri/tauri.conf.json), l'installer viene allegato a una "Release".
+#   scritta in src-tauri/tauri.conf.json), i due file vengono allegati a una "Release".
+#   Da lì li trova il pulsante «Controlla aggiornamenti» del programma.
 #
 # Non usa account o servizi esterni: solo i computer di GitHub, gratuiti per le repo pubbliche.
 # Non contiene e non riceve alcun dato del laboratorio.
@@ -17,6 +18,7 @@ on:
     paths:
       - 'src/**'
       - 'src-tauri/**'
+      - 'scripts/**'
       - 'index.html'
       - 'package.json'
       - 'package-lock.json'
@@ -71,6 +73,18 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Versione portatile
+        shell: pwsh
+        run: ./scripts/portatile.ps1
+
+      - name: Versione portatile scaricabile
+        uses: actions/upload-artifact@v7
+        with:
+          name: versione-portatile
+          path: src-tauri/target/release/bundle/portatile/*.zip
+          if-no-files-found: error
+          retention-days: 30
+
   versione:
     name: Pubblica la versione
     if: startsWith(github.ref, 'refs/tags/v')
@@ -94,7 +108,12 @@ jobs:
           name: installer-windows
           path: installer
 
-      - name: Crea la Release con l'installer
+      - uses: actions/download-artifact@v8
+        with:
+          name: versione-portatile
+          path: installer
+
+      - name: Crea la Release con l'installer e la versione portatile
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" installer/*.exe --title "Gestionale Christian $GITHUB_REF_NAME" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" installer/*.exe installer/*.zip --title "Gestionale Christian $GITHUB_REF_NAME" --generate-notes

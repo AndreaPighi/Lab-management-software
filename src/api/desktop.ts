@@ -166,6 +166,13 @@ export interface ConfrontoCopia {
   attuale: ContenutoDati | null
 }
 
+/** Una versione del programma più recente di quella in uso. */
+export interface NuovaVersione {
+  versione: string
+  /** Byte da scaricare; null se l'installer non è ancora pronto. */
+  dimensione: number | null
+}
+
 export interface DatiProfilo {
   nome: string
   qualifica: string
@@ -844,6 +851,10 @@ export const api = {
 
   accedi: (profiloId: Id, pin: string) => chiama<Sessione>('accedi', { profiloId, pin }),
   esci: () => chiama<void>('esci'),
+  /** null: si sta già usando l'ultima versione. */
+  controllaAggiornamenti: () => chiama<NuovaVersione | null>('controlla_aggiornamenti'),
+  /** Se riesce il programma si chiude, si aggiorna e si riapre da solo. */
+  installaAggiornamento: () => chiama<void>('installa_aggiornamento'),
   entraInDimostrazione: () => chiama<void>('entra_in_dimostrazione'),
   esciDaDimostrazione: () => chiama<void>('esci_da_dimostrazione'),
 

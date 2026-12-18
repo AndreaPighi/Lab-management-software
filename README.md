@@ -12,7 +12,7 @@ Funziona completamente in locale: nessun abbonamento, nessun servizio cloud obbl
 | Analisi dei requisiti | Domande e risposte sul funzionamento del laboratorio | Completata (primo giro) |
 | Fase 1 – Analisi e progettazione | [`docs/01-analisi-e-progettazione.md`](docs/01-analisi-e-progettazione.md) | In revisione |
 | Fase 2 – Progettazione dell'interfaccia | [`docs/02-interfaccia.md`](docs/02-interfaccia.md) e prototipo [`docs/prototipo/index.html`](docs/prototipo/index.html) | In revisione |
-| Fase 3 – Sviluppo | Moduli sviluppati e verificati uno alla volta (§12 del documento di progettazione) | In corso: pronti i moduli 0 (fondamenta), 1 (clienti), 2 (lavorazioni), 3 (agenda, giro, attività) e 4 (pagina Oggi, ricerca, riepiloghi); in corso il 5 (completamento) |
+| Fase 3 – Sviluppo | Moduli sviluppati e verificati uno alla volta (§12 del documento di progettazione) | In corso: pronti i moduli 0 (fondamenta), 1 (clienti), 2 (lavorazioni), 3 (agenda, giro, attività), 4 (pagina Oggi, ricerca, riepiloghi) e 5 (impostazioni, ripristino, aggiornamenti); prossimo il 6 (collaudo, manuale, versione 1.0) |
 | Fase 4 – Test e controllo qualità | | Da iniziare |
 | Fase 5 – Consegna | Installer `.exe`, versione portatile, manuali | Da iniziare |
 
@@ -34,13 +34,15 @@ Il programma vero è un'applicazione [Tauri](https://tauri.app): interfaccia Rea
   clienti (studi e privati, dentisti e contatti, pazienti, comunicazioni, etichette, archiviazione),
   lavorazioni (elenco e lavagna, scheda con schema dell'arcata, stati e storico, materiale ricevuto,
   allegati, laboratorio esterno, rifacimenti, sospensioni, cedolino di consegna da stampare),
-  giro delle consegne e dei ritiri, attività, agenda (appuntamenti, consegne e attività da trascinare)
+  giro delle consegne e dei ritiri, attività, agenda (appuntamenti, consegne e attività da trascinare),
   promemoria con notifica di Windows, pagina Oggi, ricerca, riepiloghi ed esportazioni in Excel,
   campi personalizzati, privacy, ripristino guidato di una copia.
 - **Modalità dimostrativa:** Impostazioni → Programma. Apre dati inventati in una cartella a parte, senza toccare quelli veri.
-- **Installer:** GitHub lo crea da solo a ogni modifica del programma (pagina *Actions* → ultima esecuzione →
-  *Artifacts* → `installer-windows`). Per una versione ufficiale: aggiornare il numero di versione in
-  `src-tauri/tauri.conf.json` e pubblicare l'etichetta corrispondente (es. `v0.2.0`): l'installer viene allegato alla *Release*.
+- **Aggiornamenti:** Impostazioni → Programma → «Controlla aggiornamenti». È l'unico momento in cui il programma si collega
+  a Internet, e solo se lo si preme.
+- **Installer e versione portatile:** GitHub li crea da solo a ogni modifica del programma (pagina *Actions* → ultima esecuzione →
+  *Artifacts* → `installer-windows` e `versione-portatile`). Per una versione ufficiale: aggiornare il numero di versione in
+  `src-tauri/tauri.conf.json` e pubblicare l'etichetta corrispondente (es. `v0.2.0`): i due file vengono allegati alla *Release*.
 
 ## Sviluppo
 
@@ -53,6 +55,7 @@ npm run build:prototipo   # rigenera docs/prototipo/index.html
 npx tauri dev             # programma desktop in sviluppo (cartella dati di prova)
                           # GESTIONALE_CARTELLA_PROVA=NomeCartella sceglie un'altra cartella dati (solo in sviluppo)
 npx tauri build           # installer: src-tauri/target/release/bundle/nsis/*.exe
+powershell -ExecutionPolicy Bypass -File scripts/portatile.ps1   # versione portatile, dopo tauri build
 cd src-tauri && cargo test  # test automatici della logica (database, PIN, permessi, copie, clienti, lavorazioni, allegati)
 ```
 

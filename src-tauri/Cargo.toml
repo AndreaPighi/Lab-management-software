@@ -34,6 +34,7 @@ tar = { version = "0.4", default-features = false }
 thiserror = "2"
 tauri-plugin-notification = "2"
 rust_xlsxwriter = "0.106.0"
+ureq = { version = "3", default-features = false, features = ["native-tls-no-default"] }
 
 # Sviluppo: poche informazioni di debug, così la cartella target resta piccola
 [profile.dev]

@@ -1,0 +1,2 @@
+Qui il programma portatile tiene i dati, le copie di sicurezza e gli allegati.
+Non cancellare e non spostare questa cartella: senza, il programma non si apre.
