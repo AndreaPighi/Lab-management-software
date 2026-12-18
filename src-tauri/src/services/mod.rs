@@ -1,10 +1,13 @@
 //! Casi d'uso della logica applicativa: un file per area.
 
 pub mod accesso;
+pub mod agenda;
 pub mod allegati;
+pub mod attivita;
 pub mod clienti;
 pub mod copie;
 pub mod elenchi;
+pub mod giro;
 pub mod impostazioni;
 pub mod lavorazioni;
 pub mod pazienti;

@@ -6,6 +6,7 @@ use tauri::State;
 
 use crate::errore::Risultato;
 use crate::services::accesso::{Permesso, richiedi};
+use crate::services::attivita::{self, Attivita, FiltroAttivita};
 use crate::services::clienti::{
     self, Cliente, ClienteInElenco, ClienteSimile, Comunicazione, Contatto, DatiCliente, DatiComunicazione, DatiContatto,
 };
@@ -21,6 +22,8 @@ pub struct SchedaCliente {
     contatti: Vec<Contatto>,
     pazienti: Vec<Paziente>,
     comunicazioni: Vec<Comunicazione>,
+    /// Attività, ritiri e tappe del cliente (da fare e completate di recente).
+    attivita: Vec<Attivita>,
 }
 
 #[tauri::command]
@@ -38,6 +41,7 @@ pub async fn scheda_cliente(stato: State<'_, Stato>, id: String) -> Risultato<Sc
             contatti: clienti::contatti(conn, &id)?,
             pazienti: pazienti::pazienti(conn, &id)?,
             comunicazioni: clienti::comunicazioni(conn, &id)?,
+            attivita: attivita::elenco(conn, &FiltroAttivita { cliente_id: Some(id.clone()), tappe: true, ..Default::default() }, Local::now().date_naive())?,
         })
     })
 }

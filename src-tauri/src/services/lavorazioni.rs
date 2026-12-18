@@ -13,6 +13,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
 
 use super::accesso::{Permesso, Sessione, richiedi};
+use super::attivita;
 use super::clienti::{self, TipoCliente, nome_contatto};
 use super::elenchi::{self, Fase};
 use super::pazienti::{self, DatiPaziente};
@@ -21,7 +22,7 @@ use super::testo;
 use super::{adesso_utc, nuovo_id};
 use crate::errore::{Errore, Risultato};
 
-const FORMATO_DATA: &str = "%Y-%m-%d";
+pub(crate) const FORMATO_DATA: &str = "%Y-%m-%d";
 /// Un milione di euro, in centesimi: oltre è certamente un errore di battitura.
 const PREZZO_MASSIMO: i64 = 100_000_000;
 const VOCI_MASSIME: usize = 30;
@@ -167,6 +168,8 @@ pub struct DatiLavorazione {
     pub note: String,
     pub voci: Vec<DatiVoce>,
     pub materiale: Vec<DatiMateriale>,
+    /// Lavorazione registrata dalla comanda di un ritiro appena fatto (§4.1): il ritiro si collega a lei.
+    pub da_ritiro_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -247,18 +250,18 @@ pub struct FiltroLavorazioni {
 
 /* ------------------------------------------------------------------ Controlli dei dati */
 
-fn data(valore: &str, codice: &'static str, nome: &str) -> Risultato<NaiveDate> {
+pub(crate) fn data(valore: &str, codice: &'static str, nome: &str) -> Risultato<NaiveDate> {
     NaiveDate::parse_from_str(valore.trim(), FORMATO_DATA).map_err(|_| Errore::dominio(codice, format!("{nome}: data non valida.")))
 }
 
-fn data_facoltativa(valore: Option<&str>, codice: &'static str, nome: &str) -> Risultato<Option<NaiveDate>> {
+pub(crate) fn data_facoltativa(valore: Option<&str>, codice: &'static str, nome: &str) -> Risultato<Option<NaiveDate>> {
     match valore.map(str::trim).filter(|v| !v.is_empty()) {
         Some(v) => Ok(Some(data(v, codice, nome)?)),
         None => Ok(None),
     }
 }
 
-fn ora(valore: Option<&str>) -> Risultato<Option<String>> {
+pub(crate) fn ora(valore: Option<&str>) -> Risultato<Option<String>> {
     match valore.map(str::trim).filter(|v| !v.is_empty()) {
         Some(v) => {
             let t = NaiveTime::parse_from_str(v, "%H:%M").map_err(|_| Errore::dominio("ORA", "Ora non valida: scrivila come 12:30."))?;
@@ -269,7 +272,7 @@ fn ora(valore: Option<&str>) -> Risultato<Option<String>> {
 }
 
 /// Data italiana per le note dello storico: 18/12/2026.
-fn data_it(d: NaiveDate) -> String {
+pub(crate) fn data_it(d: NaiveDate) -> String {
     d.format("%d/%m/%Y").to_string()
 }
 
@@ -346,7 +349,7 @@ fn da_riga(r: &Row) -> rusqlite::Result<Lavorazione> {
     })
 }
 
-fn voci(conn: &Connection, id: &str, vede_prezzi: bool) -> Risultato<Vec<Voce>> {
+pub(crate) fn voci(conn: &Connection, id: &str, vede_prezzi: bool) -> Risultato<Vec<Voce>> {
     let mut st = conn.prepare(
         "SELECT id, job_type_id, teeth, arch, material, shade, quantity, price_cents, notes FROM job_items WHERE job_id = ?1 ORDER BY sort_order",
     )?;
@@ -368,7 +371,7 @@ fn voci(conn: &Connection, id: &str, vede_prezzi: bool) -> Risultato<Vec<Voce>> 
     Ok(v)
 }
 
-fn materiale(conn: &Connection, id: &str) -> Risultato<Vec<MaterialeRicevuto>> {
+pub(crate) fn materiale(conn: &Connection, id: &str) -> Risultato<Vec<MaterialeRicevuto>> {
     let mut st = conn.prepare("SELECT id, name, to_return, returned_at FROM job_received_items WHERE job_id = ?1 ORDER BY sort_order")?;
     let v = st
         .query_map([id], |r| Ok(MaterialeRicevuto { id: r.get(0)?, nome: r.get(1)?, da_restituire: r.get(2)?, restituito_il: r.get(3)? }))?
@@ -761,7 +764,11 @@ fn scrivi(conn: &Connection, id: Option<&str>, d: &DatiLavorazione, autore: &Ses
 /// Lo stato si cambia a parte, con `cambia_stato`, così ogni cambio resta nello storico.
 pub fn salva(conn: &Connection, id: Option<&str>, dati: &DatiLavorazione, autore: &Sessione) -> Risultato<Lavorazione> {
     let tx = conn.unchecked_transaction()?;
+    let nuova = id.is_none();
     let id = scrivi(&tx, id, dati, autore)?;
+    if let Some(ritiro) = dati.da_ritiro_id.as_deref().filter(|r| nuova && !r.is_empty()) {
+        attivita::collega_ritiro(&tx, ritiro, &id)?;
+    }
     tx.commit()?;
     lavorazione(conn, &id, Permesso::Prezzi.concesso(&autore.permessi))
 }
@@ -830,6 +837,7 @@ pub fn cambia_stato(conn: &Connection, id: &str, d: &DatiCambioStato, autore: &S
         params![id, dopo.id, consegnata, ora_adesso, autore.utente.id],
     )?;
     aggiungi_storico(&tx, id, Some(&prima.id), &dopo.id, &nota, autore)?;
+    attivita::sincronizza(&tx, id, autore)?;
     registra(&tx, Some(&autore.utente.id), "stato_cambiato", Some("jobs"), Some(id), Some(&format!("{} → {}", prima.nome, dopo.nome)))?;
     tx.commit()?;
     lavorazione(conn, id, vede_prezzi)
@@ -914,6 +922,7 @@ pub fn crea_rifacimento(
         priorita_id: Some(o.priorita_id.clone()),
         descrizione: o.descrizione.clone(),
         note: String::new(),
+        da_ritiro_id: None,
         voci: o
             .voci
             .iter()

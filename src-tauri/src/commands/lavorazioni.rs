@@ -8,6 +8,7 @@ use tauri::State;
 use crate::errore::{Errore, Risultato};
 use crate::services::accesso::{Permesso, Sessione, richiedi};
 use crate::services::allegati::{self, Allegato};
+use crate::services::attivita::{self, Attivita, FiltroAttivita};
 use crate::services::clienti::{self, Cliente, Comunicazione, Contatto};
 use crate::services::copie::{self, TipoCopia};
 use crate::services::elenchi::{self, DatiLaboratorioEsterno, Elenchi, LaboratorioEsterno};
@@ -50,6 +51,8 @@ pub struct SchedaLavorazione {
     rifacimenti: Vec<Collegata>,
     comunicazioni: Vec<Comunicazione>,
     allegati: Vec<Allegato>,
+    /// Attività, ritiri e tappe collegati alla lavorazione.
+    attivita: Vec<Attivita>,
 }
 
 #[tauri::command]
@@ -87,6 +90,7 @@ pub async fn scheda_lavorazione(stato: State<'_, Stato>, id: String) -> Risultat
             rifacimenti,
             comunicazioni: clienti::comunicazioni_lavorazione(conn, &id)?,
             allegati: allegati::elenco(conn, &id)?,
+            attivita: attivita::elenco(conn, &FiltroAttivita { lavorazione_id: Some(id.clone()), tappe: true, ..Default::default() }, oggi())?,
             lavorazione: l,
         })
     })

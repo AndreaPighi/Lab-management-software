@@ -112,6 +112,22 @@ pub fn run() {
             commands::allegati::apri_allegato,
             commands::allegati::mostra_allegato,
             commands::allegati::togli_allegato,
+            commands::agenda::elenchi_agenda,
+            commands::agenda::attivita,
+            commands::agenda::salva_attivita,
+            commands::agenda::completa_attivita,
+            commands::agenda::elimina_attivita,
+            commands::agenda::ritiri_da_registrare,
+            commands::agenda::ritiro_senza_lavorazione,
+            commands::agenda::promemoria,
+            commands::agenda::giro,
+            commands::agenda::giorni_giro,
+            commands::agenda::ordina_giro,
+            commands::agenda::agenda,
+            commands::agenda::salva_impegno,
+            commands::agenda::sposta_impegno,
+            commands::agenda::completa_impegno,
+            commands::agenda::elimina_impegno,
         ])
         .run(tauri::generate_context!())
         .expect("impossibile avviare il programma");

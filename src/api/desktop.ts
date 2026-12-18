@@ -162,6 +162,8 @@ export interface SchedaClienteApi {
   contatti: ContattoApi[]
   pazienti: PazienteApi[]
   comunicazioni: ComunicazioneApi[]
+  /** Aperte e completate negli ultimi 14 giorni, compresi ritiri e tappe. */
+  attivita: AttivitaApi[]
 }
 
 /* ------------------------------------------------------------------ Lavorazioni */
@@ -297,6 +299,8 @@ export interface DatiLavorazione {
   note: string
   voci: DatiVoce[]
   materiale: { id?: Id | null; nome: string; daRestituire: boolean }[]
+  /** Ritiro appena fatto da cui nasce la lavorazione: il ritiro si collega a lei. */
+  daRitiroId?: Id | null
 }
 
 export interface DatiCambioStato {
@@ -365,6 +369,155 @@ export interface SchedaLavorazioneApi {
   rifacimenti: Collegata[]
   comunicazioni: ComunicazioneApi[]
   allegati: AllegatoApi[]
+  attivita: AttivitaApi[]
+}
+
+/* ------------------------------------------------------------------ Attività, giro e agenda */
+
+export type TipoTappa = 'ritiro' | 'consegna' | 'tappa'
+
+export interface TipoAttivitaApi {
+  id: Id
+  nome: string
+  tono: Tono
+  /** Ritiri e altre tappe finiscono nel giro del giorno. */
+  tappa: TipoTappa | null
+  attivo: boolean
+}
+
+export interface TipoImpegnoApi {
+  id: Id
+  nome: string
+  tono: Tono
+  attivo: boolean
+}
+
+export interface ElenchiAgendaApi {
+  tipiAttivita: TipoAttivitaApi[]
+  tipiImpegno: TipoImpegnoApi[]
+}
+
+export interface AttivitaApi {
+  id: Id
+  tipoId: Id
+  tappa: TipoTappa | null
+  titolo: string
+  /** Giorno, es. 2026-12-18. */
+  scadenza: string | null
+  /** Ora, es. 12:00. */
+  ora: string | null
+  clienteId: Id | null
+  cliente: string | null
+  contattoId: Id | null
+  contatto: string | null
+  lavorazioneId: Id | null
+  /** Codice della lavorazione collegata. */
+  lavorazione: string | null
+  assegnataA: Id | null
+  assegnataANome: string | null
+  prioritaId: Id
+  promemoria: boolean
+  note: string
+  /** Creata da una lavorazione sospesa o affidata all'esterno. */
+  automatica: boolean
+  /** Ritiro per cui si è scelto di non registrare una lavorazione. */
+  senzaLavorazione: boolean
+  /** Istante UTC. */
+  fattaIl: string | null
+  fattaDa: string | null
+  creataIl: string
+}
+
+export interface DatiAttivita {
+  tipoId: Id
+  titolo: string
+  scadenza: string | null
+  ora: string | null
+  clienteId: Id | null
+  contattoId: Id | null
+  lavorazioneId: Id | null
+  assegnataA: Id | null
+  prioritaId: Id | null
+  promemoria: boolean
+  note: string
+}
+
+export interface TappaApi {
+  /** "task:<id>" per ritiri e tappe, "job:<id>" per le consegne. */
+  chiave: string
+  tipo: TipoTappa
+  attivitaId: Id | null
+  lavorazioneId: Id | null
+  codice: string | null
+  clienteId: Id | null
+  cliente: string | null
+  indirizzo: string
+  telefono: string
+  contatto: string | null
+  /** "Entro le". */
+  ora: string | null
+  titolo: string
+  note: string
+  daRicordare: string
+  /** Giorno previsto: per ciò che è rimasto indietro è precedente a quello del giro. */
+  giorno: string
+  inRitardo: boolean
+  fatta: boolean
+  fattaIl: string | null
+  statoId: Id | null
+  fase: Fase | null
+  voci: VoceBreve[]
+  paziente: string | null
+  /** Materiale dello studio ancora da riportare. */
+  daRestituire: string[]
+  /** Ritiri: la lavorazione è già registrata (o non serve). */
+  registrata: boolean
+}
+
+export interface GiornoGiroApi {
+  giorno: string
+  daFare: number
+  totale: number
+}
+
+export interface ImpegnoApi {
+  id: Id
+  tipoId: Id
+  titolo: string
+  /** Ora locale, es. 2026-12-18T09:30; tutto il giorno: dalla mezzanotte alla mezzanotte dopo l'ultimo giorno. */
+  inizio: string
+  fine: string
+  tuttoIlGiorno: boolean
+  clienteId: Id | null
+  cliente: string | null
+  contattoId: Id | null
+  contatto: string | null
+  lavorazioneId: Id | null
+  lavorazione: string | null
+  luogo: string
+  descrizione: string
+  fatto: boolean
+  creatoDa: string | null
+}
+
+export type DatiImpegno = Omit<ImpegnoApi, 'id' | 'cliente' | 'contatto' | 'lavorazione' | 'fatto' | 'creatoDa'>
+
+export interface ConsegnaApi {
+  lavorazioneId: Id
+  codice: string
+  cliente: string
+  paziente: string | null
+  consegnaIl: string
+  consegnaOra: string | null
+  statoId: Id
+  fase: Fase
+  voci: VoceBreve[]
+}
+
+export interface PeriodoApi {
+  impegni: ImpegnoApi[]
+  consegne: ConsegnaApi[]
+  attivita: AttivitaApi[]
 }
 
 /* ------------------------------------------------------------------ Allegati */
@@ -474,4 +627,26 @@ export const api = {
   apriAllegato: (id: Id) => chiama<void>('apri_allegato', { id }),
   mostraAllegato: (id: Id) => chiama<void>('mostra_allegato', { id }),
   togliAllegato: (id: Id) => chiama<void>('togli_allegato', { id }),
+
+  elenchiAgenda: () => chiama<ElenchiAgendaApi>('elenchi_agenda'),
+  attivita: (filtro?: { clienteId?: Id; lavorazioneId?: Id; tappe?: boolean }) =>
+    chiama<AttivitaApi[]>('attivita', { filtro: filtro ?? null }),
+  salvaAttivita: (id: Id | null, dati: DatiAttivita) => chiama<AttivitaApi>('salva_attivita', { id, dati }),
+  completaAttivita: (id: Id, fatta: boolean) => chiama<AttivitaApi>('completa_attivita', { id, fatta }),
+  eliminaAttivita: (id: Id) => chiama<void>('elimina_attivita', { id }),
+  ritiriDaRegistrare: () => chiama<AttivitaApi[]>('ritiri_da_registrare'),
+  ritiroSenzaLavorazione: (id: Id) => chiama<AttivitaApi>('ritiro_senza_lavorazione', { id }),
+  /** Attività con promemoria arrivate all'ora: ognuna viene restituita una volta sola. */
+  promemoria: () => chiama<AttivitaApi[]>('promemoria'),
+
+  giro: (giorno: string) => chiama<TappaApi[]>('giro', { giorno }),
+  giorniGiro: (da: string, quanti: number) => chiama<GiornoGiroApi[]>('giorni_giro', { da, quanti }),
+  ordinaGiro: (giorno: string, chiavi: string[]) => chiama<void>('ordina_giro', { giorno, chiavi }),
+
+  agenda: (da: string, a: string) => chiama<PeriodoApi>('agenda', { da, a }),
+  salvaImpegno: (id: Id | null, dati: DatiImpegno) => chiama<ImpegnoApi>('salva_impegno', { id, dati }),
+  spostaImpegno: (id: Id, inizio: string, fine: string, tuttoIlGiorno: boolean) =>
+    chiama<ImpegnoApi>('sposta_impegno', { id, inizio, fine, tuttoIlGiorno }),
+  completaImpegno: (id: Id, fatto: boolean) => chiama<ImpegnoApi>('completa_impegno', { id, fatto }),
+  eliminaImpegno: (id: Id) => chiama<void>('elimina_impegno', { id }),
 }
