@@ -5,6 +5,7 @@ pub mod agenda;
 pub mod allegati;
 pub mod attivita;
 pub mod clienti;
+pub mod configurazione;
 pub mod copie;
 pub mod cruscotto;
 pub mod elenchi;

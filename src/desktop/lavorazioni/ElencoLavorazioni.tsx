@@ -348,13 +348,16 @@ function Lavagna({
   const [trascinata, setTrascinata] = useState<LavorazioneInElenco | null>(null)
   const [richiesta, setRichiesta] = useState<{ fase: 'sospesa' | 'esterna'; l: LavorazioneInElenco } | null>(null)
   const sensori = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
-  const colonne = e.stati.filter((s) => s.attivo && FASI_LAVAGNA.includes(s.fase)).sort((a, b) => a.ordine - b.ordine)
+  // Uno stato disattivato resta in lavagna finché contiene lavorazioni, così nessuna sparisce.
+  const colonne = e.stati
+    .filter((s) => FASI_LAVAGNA.includes(s.fase) && (s.attivo || lavorazioni.some((l) => l.statoId === s.id)))
+    .sort((a, b) => a.ordine - b.ordine)
 
   const fine = (ev: DragEndEvent) => {
     setTrascinata(null)
     const stato = colonne.find((s) => s.id === ev.over?.id)
     const l = lavorazioni.find((x) => x.id === ev.active.id)
-    if (!l || !stato || l.statoId === stato.id) return
+    if (!l || !stato || !stato.attivo || l.statoId === stato.id) return
     // Sospendere o affidare all'esterno chiede qualche dato in più.
     if (stato.fase === 'sospesa' || stato.fase === 'esterna') return setRichiesta({ fase: stato.fase, l })
     onSpostata(l.id, stato)

@@ -13,6 +13,11 @@ let valore: ElenchiAgendaApi | null = null
 let inCorso: Promise<void> | null = null
 const ascoltatori = new Set<() => void>()
 
+/** Da chiamare quando cambiano i tipi di attività o di impegno (Impostazioni). */
+export function ricaricaElenchiAgenda() {
+  return carica()
+}
+
 function carica() {
   inCorso = api
     .elenchiAgenda()

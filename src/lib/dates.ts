@@ -3,7 +3,6 @@ import {
   differenceInCalendarDays,
   format,
   isSameDay,
-  isWeekend,
   parseISO,
   startOfToday,
 } from 'date-fns'
@@ -84,8 +83,58 @@ export function eFestivo(d: Date): string | undefined {
   return festivitaItaliane(d.getFullYear()).find((f) => f.data === aISO(d))?.nome
 }
 
+/* ------------------------------------------------------------------
+   Calendario del laboratorio (Impostazioni → Agenda e orari): giorni
+   lavorativi, chiusure, orari e preavviso. Il programma desktop lo imposta
+   all'avvio; senza impostazioni valgono i giorni da lunedì a venerdì.
+   ------------------------------------------------------------------ */
+export interface CalendarioLaboratorio {
+  /** Da lunedì a domenica. */
+  giorniLavorativi: boolean[]
+  inizio: string
+  fine: string
+  preavvisoGiorni: number
+  chiusure: { nome: string; dal: DataISO; al: DataISO; ogniAnno: boolean }[]
+}
+
+let calendario: CalendarioLaboratorio = {
+  giorniLavorativi: [true, true, true, true, true, false, false],
+  inizio: '08:00',
+  fine: '19:30',
+  preavvisoGiorni: 2,
+  chiusure: [],
+}
+
+export function impostaCalendario(c: CalendarioLaboratorio) {
+  calendario = c
+}
+
+export const leggiCalendario = () => calendario
+
+/** 0 = lunedì … 6 = domenica. */
+export const indiceGiorno = (d: Date) => (d.getDay() + 6) % 7
+
+/** Il nome della chiusura che comprende il giorno, se c'è (es. "Ferie estive"). */
+export function chiusuraDel(d: Date): string | undefined {
+  const iso = aISO(d)
+  const md = iso.slice(5)
+  for (const c of calendario.chiusure) {
+    if (c.ogniAnno) {
+      const da = c.dal.slice(5)
+      const a = c.al.slice(5)
+      if (da <= a ? md >= da && md <= a : md >= da || md <= a) return c.nome
+    } else if (iso >= c.dal && iso <= c.al) return c.nome
+  }
+  return undefined
+}
+
+/** Perché il laboratorio è chiuso quel giorno: festività, chiusura o giorno di riposo. */
+export function motivoChiusura(d: Date): string | undefined {
+  return eFestivo(d) ?? chiusuraDel(d) ?? (calendario.giorniLavorativi[indiceGiorno(d)] ? undefined : 'Chiuso')
+}
+
 export function eLavorativo(d: Date) {
-  return !isWeekend(d) && !eFestivo(d)
+  return !motivoChiusura(d)
 }
 
 /** Giorni lavorativi tra oggi e la data (esclusa oggi). */
@@ -123,7 +172,7 @@ export function descriviScadenza(
     return { testo: `Oggi${conOra}`, tono: 'oggi', giorni }
   }
   if (giorni === 1) return { testo: `Domani${conOra}`, tono: 'vicina', giorni }
-  const preavviso = opzioni.preavvisoGiorni ?? 2
+  const preavviso = opzioni.preavvisoGiorni ?? calendario.preavvisoGiorni
   const tono: ToneScadenza = giorniLavorativiA(data) <= preavviso ? 'vicina' : 'normale'
   if (giorni < 7) return { testo: `${maiuscolaIniziale(fmt(data, 'EEEE d'))}${conOra}`, tono, giorni }
   return { testo: `${dataCompatta(data)}${conOra}`, tono, giorni }

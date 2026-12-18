@@ -20,7 +20,8 @@ import { useAvviso } from '../../components/avvisi'
 import { Dialogo } from '../../components/dialogo'
 import { Pulsante, PulsanteIcona, Puntino, Segmenti, Vuoto } from '../../components/ui'
 import { useCreazione } from '../../features/layout/creazione-contesto'
-import { aISO, aISOOra, eFestivo, festivitaItaliane, fmt, maiuscolaIniziale, oggi } from '../../lib/dates'
+import { useDesktop } from '../../api/sessione-desktop'
+import { aISO, aISOOra, chiusuraDel, eFestivo, festivitaItaliane, fmt, leggiCalendario, maiuscolaIniziale, oggi } from '../../lib/dates'
 import { cx } from '../../lib/format'
 import { ModificaAttivita } from '../attivita/componenti'
 import { attivitaCambiate, useAttivitaCambiate, useElenchiAgenda } from '../attivita/elenchi'
@@ -66,15 +67,37 @@ const datiAttivita = (a: AttivitaApi, scadenza: string | null, ora: string | nul
 })
 
 /** All'apertura il calendario mostra l'ora attuale (un'ora prima), dentro l'orario di lavoro. */
+const dueCifre = (n: number) => String(n).padStart(2, '0')
+
+/** Ore mostrate nella griglia: un'ora prima dell'inizio e una dopo la fine del lavoro (Impostazioni). */
+function fasciaOraria() {
+  const c = leggiCalendario()
+  const [hi] = c.inizio.split(':').map(Number)
+  const [hf, mf] = c.fine.split(':').map(Number)
+  const da = Math.max(0, hi - 1)
+  const a = Math.min(24, hf + (mf > 0 ? 2 : 1))
+  return {
+    da,
+    a,
+    giorni: c.giorniLavorativi.flatMap((lavora, i) => (lavora ? [(i + 1) % 7] : [])),
+    inizio: c.inizio,
+    fine: c.fine,
+  }
+}
+
 function oraDiPartenza() {
-  const h = Math.min(16, Math.max(7, new Date().getHours() - 1))
-  return `${String(h).padStart(2, '0')}:00:00`
+  const { da, a } = fasciaOraria()
+  const h = Math.min(Math.max(da, a - 4), Math.max(da, new Date().getHours() - 1))
+  return `${dueCifre(h)}:00:00`
 }
 
 const quando = (d: Date, tuttoIlGiorno: boolean) => fmt(d, tuttoIlGiorno ? 'EEEE d MMMM' : "EEEE d MMMM 'alle' HH:mm")
 
 export function Agenda() {
   const naviga = useNavigate()
+  // Si ridisegna quando cambiano giorni, orari o chiusure del laboratorio.
+  const impostazioni = useDesktop((s) => s.avvio?.calendario)
+  const fascia = useMemo(fasciaOraria, [impostazioni])
   const avviso = useAvviso()
   const crea = useCreazione()
   const ea = useElenchiAgenda()
@@ -172,9 +195,14 @@ export function Agenda() {
           e.push({ start: f.data, allDay: true, display: 'background', title: f.nome, classNames: ['giorno-festivo'] })
         }
       }
+      // Chiusure del laboratorio (ferie, santo patrono…), se non è già festa.
+      for (let d = parseISO(periodo.da); aISO(d) <= periodo.a; d = addDays(d, 1)) {
+        const nome = !eFestivo(d) && chiusuraDel(d)
+        if (nome) e.push({ start: aISO(d), allDay: true, display: 'background', title: nome, classNames: ['giorno-festivo'] })
+      }
     }
     return e
-  }, [dati, ea, livelli, periodo])
+  }, [dati, ea, livelli, periodo, impostazioni])
 
   const cal = () => calendario.current?.getApi()
 
@@ -339,19 +367,19 @@ export function Agenda() {
             forceEventDuration
             defaultTimedEventDuration="00:30"
             dayMaxEvents={4}
-            slotMinTime="07:00:00"
-            slotMaxTime="20:30:00"
+            slotMinTime={`${dueCifre(fascia.da)}:00:00`}
+            slotMaxTime={`${dueCifre(fascia.a)}:00:00`}
             scrollTime={partenza}
             slotDuration="00:30:00"
             snapDuration="00:15:00"
-            businessHours={{ daysOfWeek: [1, 2, 3, 4, 5], startTime: '08:00', endTime: '19:30' }}
+            businessHours={{ daysOfWeek: fascia.giorni, startTime: fascia.inizio, endTime: fascia.fine }}
             allDayText="Giorno"
             slotLabelFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
             eventTimeFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
             dayHeaderFormat={vista === 'dayGridMonth' ? { weekday: 'short' } : { weekday: 'short', day: 'numeric' }}
             noEventsText="Niente in questo periodo"
             datesSet={date}
-            dayCellClassNames={(arg) => (eFestivo(arg.date) ? ['giorno-festivo'] : [])}
+            dayCellClassNames={(arg) => (eFestivo(arg.date) || chiusuraDel(arg.date) ? ['giorno-festivo'] : [])}
             select={(info) => {
               cal()?.unselect()
               // Nel mese un clic su un giorno propone un appuntamento alle 9, non per tutto il giorno.

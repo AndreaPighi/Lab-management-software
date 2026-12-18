@@ -15,7 +15,7 @@ import { useDesktop } from '../../api/sessione-desktop'
 import { useAvviso } from '../../components/avvisi'
 import { IntestazionePagina, Pulsante, PulsanteIcona, Scheda, Spunta, Vuoto } from '../../components/ui'
 import { useCreazione } from '../../features/layout/creazione-contesto'
-import { aISO, dataConGiorno, eFestivo, fmt, maiuscolaIniziale, oggi } from '../../lib/dates'
+import { aISO, dataConGiorno, eLavorativo, fmt, maiuscolaIniziale, oggi } from '../../lib/dates'
 import { cx, plurale } from '../../lib/format'
 import { ModificaAttivita, useCompletaAttivita } from '../attivita/componenti'
 import { attivitaCambiate, giornoRelativo, useAttivitaCambiate } from '../attivita/elenchi'
@@ -186,7 +186,7 @@ export function Giro() {
           const iso = aISO(d)
           const n = giorni.dati?.find((g) => g.giorno === iso)?.daFare ?? 0
           const attivo = iso === giorno
-          const chiuso = !!eFestivo(d) || d.getDay() === 0
+          const chiuso = !eLavorativo(d)
           return (
             <button
               key={iso}

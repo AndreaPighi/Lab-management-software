@@ -26,6 +26,7 @@ import {
   Trash2,
   Printer,
   Timer,
+  ListChecks,
 } from 'lucide-react'
 import { categorie, coloriVita, laboratorio, materiali, motiviRifacimento, NOMI_RUOLO, priorita, stati, tipiAttivita, tipiImpegno, tipologie, utenti, vociMaterialeRicevuto } from '../../api/mock/dati-demo'
 import type { Fase, Permessi, Ruolo } from '../../api/types'
@@ -33,6 +34,8 @@ import { azioni, useArchivio } from '../../api/mock/store'
 import { usePermesso } from '../../lib/sessione'
 import { DESKTOP } from '../../api/piattaforma'
 import { CopieDesktop, DatiDesktop, LaboratorioDesktop, ProfiliDesktop } from '../../desktop/ImpostazioniDesktop'
+import { CalendarioDesktop } from '../../desktop/impostazioni/Calendario'
+import { AltriElenchiDesktop, StatiDesktop, TipologieDesktop } from '../../desktop/impostazioni/Elenchi'
 import { Logo } from '../../components/marchio'
 import { useAvviso } from '../../components/avvisi'
 import { Avatar, Campo, CampoTesto, Interruttore, Pillola, Pulsante, Puntino, Scheda, Segmenti, Selezione, Suggerimento } from '../../components/ui'
@@ -55,8 +58,9 @@ const SEZIONI: { id: string; nome: string; icona: ReactNode; gruppo: string }[] 
   { id: 'laboratorio', nome: 'Dati del laboratorio', icona: <Building2 />, gruppo: 'Generale' },
   { id: 'profili', nome: 'Profili', icona: <Users />, gruppo: 'Generale' },
   { id: 'aspetto', nome: 'Aspetto', icona: <Palette />, gruppo: 'Generale' },
-  { id: 'stati', nome: 'Stati delle lavorazioni', icona: <ClipboardList />, gruppo: 'Lavorazioni' },
+  { id: 'stati', nome: 'Stati e priorità', icona: <ClipboardList />, gruppo: 'Lavorazioni' },
   { id: 'tipologie', nome: 'Tipologie e materiali', icona: <Tags />, gruppo: 'Lavorazioni' },
+  { id: 'elenchi', nome: 'Altri elenchi', icona: <ListChecks />, gruppo: 'Lavorazioni' },
   { id: 'campi', nome: 'Campi personalizzati', icona: <SlidersHorizontal />, gruppo: 'Lavorazioni' },
   { id: 'agenda', nome: 'Agenda e orari', icona: <CalendarClock />, gruppo: 'Organizzazione' },
   { id: 'dashboard', nome: 'Pagina Oggi', icona: <LayoutDashboard />, gruppo: 'Organizzazione' },
@@ -69,11 +73,11 @@ const SEZIONI: { id: string; nome: string; icona: ReactNode; gruppo: string }[] 
 const SEZIONI_LIBERE = ['aspetto']
 
 /** Nel programma desktop, le sezioni già collegate ai dati veri. Le altre arrivano con i moduli successivi. */
-const SEZIONI_DESKTOP = ['laboratorio', 'profili', 'aspetto', 'backup', 'dati']
+const SEZIONI_DESKTOP = ['laboratorio', 'profili', 'aspetto', 'stati', 'tipologie', 'elenchi', 'agenda', 'backup', 'dati']
 
 export function Impostazioni() {
   const completo = usePermesso('impostazioni')
-  const disponibili = DESKTOP ? SEZIONI.filter((x) => SEZIONI_DESKTOP.includes(x.id)) : SEZIONI
+  const disponibili = DESKTOP ? SEZIONI.filter((x) => SEZIONI_DESKTOP.includes(x.id)) : SEZIONI.filter((x) => x.id !== 'elenchi')
   const visibili = completo ? disponibili : disponibili.filter((x) => SEZIONI_LIBERE.includes(x.id))
   const { sezione: richiesta } = useParams()
   const sezione = richiesta && visibili.some((x) => x.id === richiesta) ? richiesta : visibili[0].id
@@ -116,6 +120,10 @@ export function Impostazioni() {
           <>
             {sezione === 'laboratorio' && <LaboratorioDesktop />}
             {sezione === 'profili' && <ProfiliDesktop />}
+            {sezione === 'stati' && <StatiDesktop />}
+            {sezione === 'tipologie' && <TipologieDesktop />}
+            {sezione === 'elenchi' && <AltriElenchiDesktop />}
+            {sezione === 'agenda' && <CalendarioDesktop />}
             {sezione === 'backup' && <CopieDesktop />}
             {sezione === 'dati' && <DatiDesktop />}
           </>

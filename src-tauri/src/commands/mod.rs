@@ -16,7 +16,8 @@ use tauri::State;
 use crate::errore::{Errore, Risultato};
 use crate::services::accesso::{self, DatiProfilo, Permesso, PermessiRuoli, Profilo, Ruolo, Sessione};
 use crate::services::copie::{self, Copia, TipoCopia};
-use crate::services::impostazioni::{self, Laboratorio, Preferenze};
+use crate::services::configurazione::{self, Configurazione, DatiVoce, Elenco, VoceElenco};
+use crate::services::impostazioni::{self, Calendario, Laboratorio, Preferenze};
 use crate::stato::Stato;
 
 #[derive(Serialize)]
@@ -31,6 +32,7 @@ pub struct StatoAvvio {
     /// Profili attivi, per la schermata di accesso.
     profili: Vec<Profilo>,
     preferenze: Option<Preferenze>,
+    calendario: Option<Calendario>,
 }
 
 #[tauri::command]
@@ -43,6 +45,7 @@ pub async fn stato_avvio(stato: State<'_, Stato>) -> Risultato<StatoAvvio> {
         laboratorio: None,
         profili: Vec::new(),
         preferenze: None,
+        calendario: None,
     };
     if risposta.errore.is_some() {
         return Ok(risposta);
@@ -52,6 +55,7 @@ pub async fn stato_avvio(stato: State<'_, Stato>) -> Risultato<StatoAvvio> {
         risposta.laboratorio = Some(impostazioni::laboratorio(conn)?);
         risposta.profili = accesso::profili(conn, true)?;
         risposta.preferenze = Some(impostazioni::preferenze(conn)?);
+        risposta.calendario = Some(impostazioni::calendario(conn)?);
         Ok(())
     })?;
     Ok(risposta)
@@ -198,6 +202,39 @@ pub async fn salva_laboratorio(stato: State<'_, Stato>, dati: Laboratorio) -> Ri
 pub async fn salva_preferenze(stato: State<'_, Stato>, dati: Preferenze) -> Risultato<Preferenze> {
     let s = stato.sessione()?;
     stato.con_db(|conn| impostazioni::salva_preferenze(conn, &dati, &s))
+}
+
+#[tauri::command]
+pub async fn salva_calendario(stato: State<'_, Stato>, dati: Calendario) -> Risultato<Calendario> {
+    let s = stato.sessione()?;
+    stato.con_db(|conn| impostazioni::salva_calendario(conn, &dati, &s))
+}
+
+/* ------------------------------------------------------------------ Elenchi modificabili */
+
+#[tauri::command]
+pub async fn configurazione_elenchi(stato: State<'_, Stato>) -> Risultato<Configurazione> {
+    let s = stato.sessione()?;
+    accesso::richiedi(&s, Permesso::Impostazioni)?;
+    stato.con_db(configurazione::configurazione)
+}
+
+#[tauri::command]
+pub async fn salva_voce_elenco(stato: State<'_, Stato>, elenco: Elenco, id: Option<String>, dati: DatiVoce) -> Risultato<VoceElenco> {
+    let s = stato.sessione()?;
+    stato.con_db(|conn| configurazione::salva_voce(conn, elenco, id.as_deref(), &dati, &s))
+}
+
+#[tauri::command]
+pub async fn elimina_voce_elenco(stato: State<'_, Stato>, elenco: Elenco, id: String) -> Risultato<()> {
+    let s = stato.sessione()?;
+    stato.con_db(|conn| configurazione::elimina_voce(conn, elenco, &id, &s))
+}
+
+#[tauri::command]
+pub async fn riordina_elenco(stato: State<'_, Stato>, elenco: Elenco, ids: Vec<String>) -> Risultato<()> {
+    let s = stato.sessione()?;
+    stato.con_db(|conn| configurazione::riordina(conn, elenco, &ids, &s))
 }
 
 /* ------------------------------------------------------------------ Copie di sicurezza */

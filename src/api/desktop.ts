@@ -29,6 +29,23 @@ export interface Sessione {
   permessi: Permessi
 }
 
+/** Un periodo di chiusura del laboratorio; con ogniAnno vale tutti gli anni negli stessi giorni. */
+export interface Chiusura {
+  nome: string
+  dal: string
+  al: string
+  ogniAnno: boolean
+}
+
+/** Giorni e orari di lavoro. giorniLavorativi va da lunedì a domenica. */
+export interface Calendario {
+  giorniLavorativi: boolean[]
+  inizio: string
+  fine: string
+  preavvisoGiorni: number
+  chiusure: Chiusura[]
+}
+
 export interface StatoAvvio {
   stato: 'pronto' | 'primo_avvio' | 'errore'
   errore: string | null
@@ -37,6 +54,50 @@ export interface StatoAvvio {
   laboratorio: Laboratorio | null
   profili: Profilo[]
   preferenze: Preferenze | null
+  calendario: Calendario | null
+}
+
+/* ------------------------------------------------------------------ Elenchi modificabili (Impostazioni) */
+
+export type Elenco =
+  | 'stati'
+  | 'priorita'
+  | 'categorie'
+  | 'tipologie'
+  | 'materiali'
+  | 'colori'
+  | 'materialeRicevuto'
+  | 'motiviRifacimento'
+  | 'tipiAttivita'
+  | 'tipiImpegno'
+
+/** Una voce di qualsiasi elenco: i campi che non riguardano quell'elenco sono null. */
+export interface VoceElencoApi {
+  id: Id
+  nome: string
+  tono: Tono | null
+  attiva: boolean
+  fase: Fase | null
+  categoriaId: Id | null
+  perElementi: boolean | null
+  daRestituire: boolean | null
+  predefinita: boolean | null
+  tappa: 'ritiro' | 'tappa' | null
+  /** Quante volte è usata (per le categorie: quante tipologie contiene). */
+  usata: number
+}
+
+export type ConfigurazioneApi = Record<Elenco, VoceElencoApi[]>
+
+export interface DatiVoceElenco {
+  nome: string
+  tono?: Tono
+  attiva?: boolean
+  fase?: Fase
+  categoriaId?: Id
+  perElementi?: boolean
+  daRestituire?: boolean
+  predefinita?: boolean
 }
 
 export type TipoCopia = 'automatica' | 'manuale' | 'sicurezza'
@@ -729,6 +790,12 @@ export const api = {
 
   salvaLaboratorio: (dati: Laboratorio) => chiama<Laboratorio>('salva_laboratorio', { dati }),
   salvaPreferenze: (dati: Preferenze) => chiama<Preferenze>('salva_preferenze', { dati }),
+  salvaCalendario: (dati: Calendario) => chiama<Calendario>('salva_calendario', { dati }),
+
+  configurazioneElenchi: () => chiama<ConfigurazioneApi>('configurazione_elenchi'),
+  salvaVoceElenco: (elenco: Elenco, id: Id | null, dati: DatiVoceElenco) => chiama<VoceElencoApi>('salva_voce_elenco', { elenco, id, dati }),
+  eliminaVoceElenco: (elenco: Elenco, id: Id) => chiama<void>('elimina_voce_elenco', { elenco, id }),
+  riordinaElenco: (elenco: Elenco, ids: Id[]) => chiama<void>('riordina_elenco', { elenco, ids }),
 
   copie: () => chiama<{ cartella: string; copie: Copia[] }>('copie'),
   creaCopia: () => chiama<Copia>('crea_copia'),

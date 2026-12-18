@@ -216,10 +216,20 @@ Le funzionalità sono divise in tre gruppi: **Versione 1** (la prima versione da
   - motivi di rifacimento;
   - etichette dei clienti;
   - laboratori esterni.
+- Regole degli elenchi (modulo 5):
+  - una voce già usata non si elimina: si disattiva, non viene più proposta e resta nei lavori registrati;
+  - ogni gruppo di stati (da iniziare, in corso, pronta, consegnata…) conserva almeno uno stato attivo, e il gruppo di uno stato non cambia dopo la creazione;
+  - le priorità sono tre livelli fissi: si rinominano, si cambia il colore e si sceglie quella proposta;
+  - ritiro e altra tappa servono al giro e restano sempre attivi;
+  - materiali, colori, materiale ricevuto e motivi si salvano come testo sulle lavorazioni: cambiarli non altera i lavori registrati;
+  - le etichette dei clienti si scrivono nella scheda del cliente e spariscono da sole quando nessuno le usa.
 - Campi personalizzati per lavorazioni e clienti.
-- Orari e giorni lavorativi, chiusure, preferenze dell'agenda (vista predefinita, ora di inizio e di fine).
-- Giorni di preavviso per le consegne in scadenza.
-- Preferenze della dashboard.
+- Agenda e orari:
+  - giorni lavorativi (anche il sabato, se serve) e orario di lavoro, evidenziato in agenda;
+  - chiusure (ferie, ponti, santo patrono), anche ripetute ogni anno: in quei giorni non si propongono consegne e l'agenda li mostra;
+  - giorni di preavviso per le consegne in scadenza (da 1 a 5 giorni lavorativi);
+  - l'agenda ricorda da sola l'ultima vista usata.
+- Pagina Oggi: ogni profilo sceglie i riquadri direttamente dalla pagina, con «Personalizza».
 - Aspetto: tema chiaro, scuro o automatico; dimensione del testo normale o grande.
 - Profili utente.
 - Backup e ripristino; posizione dei dati con il pulsante "Apri cartella dati".
@@ -766,7 +776,7 @@ Lo sviluppo procede per **moduli**. Ogni modulo si chiude con: test automatici s
 
 Il backup è già nel modulo 0: nessun dato reale deve essere inserito prima che esista un backup funzionante.
 
-**Avanzamento (18 dicembre 2026):** moduli 0, 1, 2, 3 e 4 pronti. Il modulo 4 comprende la pagina Oggi (numeri del giorno e riquadri scelti da ogni profilo), la ricerca con Ctrl+K, il riepilogo mensile per dentista (stampa A4 o PDF, Excel), le statistiche di un periodo e l'esportazione in Excel di lavorazioni e clienti. Il modulo 3 comprende il giro (consegne, ritiri e altre tappe, ordine trascinabile, percorso nelle mappe, stampa di tutti i cedolini del giorno, ritiri da registrare), le attività (tasto T, attività automatiche dalle lavorazioni sospese o affidate all'esterno), l'agenda (giorno, settimana, mese ed elenco; appuntamenti con il tasto A o selezionando una fascia; trascinamento di appuntamenti, consegne e attività) e i promemoria (notifica di Windows e avviso nel programma, controllati ogni minuto). Prossimo: modulo 5. L'installer viene creato da GitHub Actions a ogni modifica del programma (`.github/workflows/installer.yml`).
+**Avanzamento (18 dicembre 2026):** moduli 0, 1, 2, 3 e 4 pronti; del modulo 5 sono pronte le impostazioni complete (elenchi modificabili, agenda e orari). Il modulo 4 comprende la pagina Oggi (numeri del giorno e riquadri scelti da ogni profilo), la ricerca con Ctrl+K, il riepilogo mensile per dentista (stampa A4 o PDF, Excel), le statistiche di un periodo e l'esportazione in Excel di lavorazioni e clienti. Il modulo 3 comprende il giro (consegne, ritiri e altre tappe, ordine trascinabile, percorso nelle mappe, stampa di tutti i cedolini del giorno, ritiri da registrare), le attività (tasto T, attività automatiche dalle lavorazioni sospese o affidate all'esterno), l'agenda (giorno, settimana, mese ed elenco; appuntamenti con il tasto A o selezionando una fascia; trascinamento di appuntamenti, consegne e attività) e i promemoria (notifica di Windows e avviso nel programma, controllati ogni minuto). Prossimo: modulo 5. L'installer viene creato da GitHub Actions a ogni modifica del programma (`.github/workflows/installer.yml`).
 
 **Aggiornamenti del programma:** fino al modulo 5 si aggiorna a mano, scaricando il nuovo installer da GitHub e installandolo sopra la versione precedente. I dati restano nella loro cartella; all'apertura il programma fa una copia di sicurezza e aggiorna il database da solo.
 

@@ -117,7 +117,7 @@ export function LaboratorioDesktop() {
   )
 }
 
-function BarraSalva({ visibile, invio, onAnnulla }: { visibile: boolean; invio: boolean; onAnnulla: () => void }) {
+export function BarraSalva({ visibile, invio, onAnnulla }: { visibile: boolean; invio: boolean; onAnnulla: () => void }) {
   return (
     <div className={cx('sticky bottom-0 mt-5 flex items-center justify-end gap-2 border-t border-line bg-surface-2/90 py-3 backdrop-blur transition-opacity', visibile ? 'opacity-100' : 'pointer-events-none opacity-0')}>
       <span className="mr-auto text-[0.88rem] text-fg-3">Modifiche non salvate</span>

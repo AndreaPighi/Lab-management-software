@@ -8,10 +8,12 @@ use serde::{Deserialize, Serialize};
 use super::accesso::{Permesso, Sessione, richiedi};
 use super::adesso_utc;
 use super::registro::registra;
+use super::testo;
 use crate::errore::{Errore, Risultato};
 
 const CHIAVE_LABORATORIO: &str = "laboratorio";
 const CHIAVE_PREFERENZE: &str = "preferenze";
+const CHIAVE_CALENDARIO: &str = "calendario";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -55,6 +57,44 @@ pub struct Preferenze {
 impl Default for Preferenze {
     fn default() -> Self {
         Preferenze { blocco_minuti: 15, copie_automatiche: true }
+    }
+}
+
+/// Un periodo di chiusura del laboratorio (ferie, santo patrono…). Con `ogni_anno` vale tutti gli anni
+/// negli stessi giorni; il periodo può anche scavalcare il capodanno (es. dal 24/12 al 6/1).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Chiusura {
+    pub nome: String,
+    /// "AAAA-MM-GG"
+    pub dal: String,
+    pub al: String,
+    pub ogni_anno: bool,
+}
+
+/// Giorni e orari di lavoro (docs §3.1 "Impostazioni"). Le festività nazionali si calcolano da sole.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Calendario {
+    /// Da lunedì a domenica.
+    pub giorni_lavorativi: [bool; 7],
+    /// Orario di lavoro, evidenziato nell'agenda ("HH:MM").
+    pub inizio: String,
+    pub fine: String,
+    /// Consegne evidenziate come vicine entro questi giorni lavorativi.
+    pub preavviso_giorni: u32,
+    pub chiusure: Vec<Chiusura>,
+}
+
+impl Default for Calendario {
+    fn default() -> Self {
+        Calendario {
+            giorni_lavorativi: [true, true, true, true, true, false, false],
+            inizio: "08:00".into(),
+            fine: "19:30".into(),
+            preavviso_giorni: 2,
+            chiusure: Vec::new(),
+        }
     }
 }
 
@@ -153,6 +193,67 @@ pub fn salva_preferenze(conn: &Connection, dati: &Preferenze, autore: &Sessione)
     Ok(dati.clone())
 }
 
+/* ------------------------------------------------------------------ Calendario */
+
+pub fn calendario(conn: &Connection) -> Risultato<Calendario> {
+    leggi(conn, CHIAVE_CALENDARIO)
+}
+
+fn orario(v: &str) -> Option<chrono::NaiveTime> {
+    chrono::NaiveTime::parse_from_str(v, "%H:%M").ok()
+}
+
+pub fn normalizza_calendario(d: &Calendario) -> Risultato<Calendario> {
+    if !d.giorni_lavorativi.iter().any(|g| *g) {
+        return Err(Errore::dominio("GIORNI", "Scegli almeno un giorno lavorativo."));
+    }
+    let (Some(inizio), Some(fine)) = (orario(&d.inizio), orario(&d.fine)) else {
+        return Err(Errore::dominio("ORARIO", "Scrivi gli orari come 08:00."));
+    };
+    if inizio >= fine {
+        return Err(Errore::dominio("ORARIO", "L'orario di fine deve venire dopo quello di inizio."));
+    }
+    if !(1..=5).contains(&d.preavviso_giorni) {
+        return Err(Errore::dominio("PREAVVISO", "Scegli da 1 a 5 giorni di preavviso."));
+    }
+    if d.chiusure.len() > 60 {
+        return Err(Errore::dominio("CHIUSURE", "Al massimo 60 chiusure."));
+    }
+    let mut chiusure = Vec::with_capacity(d.chiusure.len());
+    for c in &d.chiusure {
+        let nome = testo::riga(&c.nome, 40, "CHIUSURE", "Nome della chiusura")?;
+        if nome.is_empty() {
+            return Err(Errore::dominio("CHIUSURE", "Dai un nome a ogni chiusura, es. «Ferie estive»."));
+        }
+        let data = |v: &str| chrono::NaiveDate::parse_from_str(v, "%Y-%m-%d").ok();
+        let (Some(dal), Some(al)) = (data(&c.dal), data(&c.al)) else {
+            return Err(Errore::dominio("CHIUSURE", format!("«{nome}»: indica le date di inizio e di fine.")));
+        };
+        if dal > al {
+            return Err(Errore::dominio("CHIUSURE", format!("«{nome}»: la fine viene prima dell'inizio.")));
+        }
+        if (al - dal).num_days() > 92 {
+            return Err(Errore::dominio("CHIUSURE", format!("«{nome}»: una chiusura dura al massimo tre mesi.")));
+        }
+        chiusure.push(Chiusura { nome, dal: c.dal.clone(), al: c.al.clone(), ogni_anno: c.ogni_anno });
+    }
+    chiusure.sort_by(|a, b| a.dal.cmp(&b.dal));
+    Ok(Calendario {
+        giorni_lavorativi: d.giorni_lavorativi,
+        inizio: inizio.format("%H:%M").to_string(),
+        fine: fine.format("%H:%M").to_string(),
+        preavviso_giorni: d.preavviso_giorni,
+        chiusure,
+    })
+}
+
+pub fn salva_calendario(conn: &Connection, dati: &Calendario, autore: &Sessione) -> Risultato<Calendario> {
+    richiedi(autore, Permesso::Impostazioni)?;
+    let c = normalizza_calendario(dati)?;
+    scrivi(conn, CHIAVE_CALENDARIO, &c, Some(&autore.utente.id))?;
+    Ok(c)
+}
+
 #[cfg(test)]
 mod test {
     use super::*;
@@ -175,6 +276,29 @@ mod test {
         assert_eq!(salvato.partita_iva, "01234567890");
         assert_eq!(salvato.codice_fiscale, "RSSMRA80A01H501U");
         assert_eq!(laboratorio(&conn).unwrap(), salvato);
+    }
+
+    #[test]
+    fn calendario_controllato() {
+        let conn = in_memoria();
+        let c = calendario(&conn).unwrap();
+        assert_eq!(c.giorni_lavorativi, [true, true, true, true, true, false, false]);
+        assert_eq!(c.preavviso_giorni, 2);
+        let ferie = Chiusura { nome: " Ferie  estive ".into(), dal: "2027-08-09".into(), al: "2027-08-22".into(), ogni_anno: false };
+        let natale = Chiusura { nome: "Natale".into(), dal: "2026-12-24".into(), al: "2027-01-06".into(), ogni_anno: true };
+        let nuovo = Calendario { inizio: "8:30".into(), chiusure: vec![ferie.clone(), natale], ..c.clone() };
+        let n = normalizza_calendario(&nuovo).unwrap();
+        assert_eq!(n.inizio, "08:30");
+        assert_eq!(n.chiusure[0].nome, "Natale");
+        assert_eq!(n.chiusure[1].nome, "Ferie estive");
+
+        let prova = |c: Calendario| normalizza_calendario(&c).unwrap_err().codice();
+        assert_eq!(prova(Calendario { giorni_lavorativi: [false; 7], ..c.clone() }), "GIORNI");
+        assert_eq!(prova(Calendario { inizio: "19:00".into(), fine: "08:00".into(), ..c.clone() }), "ORARIO");
+        assert_eq!(prova(Calendario { preavviso_giorni: 0, ..c.clone() }), "PREAVVISO");
+        let rovescia = Chiusura { dal: "2027-08-22".into(), al: "2027-08-09".into(), ..ferie.clone() };
+        assert_eq!(prova(Calendario { chiusure: vec![rovescia], ..c.clone() }), "CHIUSURE");
+        assert_eq!(prova(Calendario { chiusure: vec![Chiusura { nome: "".into(), ..ferie }], ..c }), "CHIUSURE");
     }
 
     #[test]

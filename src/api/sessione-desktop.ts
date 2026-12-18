@@ -3,7 +3,8 @@
  * I dati veri restano nella logica applicativa (Rust): qui c'è solo ciò che serve all'interfaccia.
  */
 import { useSyncExternalStore } from 'react'
-import { api, messaggioErrore, type Laboratorio, type Preferenze, type Sessione, type StatoAvvio } from './desktop'
+import { impostaCalendario } from '../lib/dates'
+import { api, messaggioErrore, type Calendario, type Laboratorio, type Preferenze, type Sessione, type StatoAvvio } from './desktop'
 import type { Id, Profilo } from './types'
 
 export interface StatoDesktop {
@@ -21,6 +22,8 @@ const ascoltatori = new Set<() => void>()
 
 function aggiorna(modifica: Partial<StatoDesktop>) {
   stato = { ...stato, ...modifica }
+  // Giorni lavorativi e chiusure valgono per tutte le date del programma.
+  if (modifica.avvio?.calendario) impostaCalendario(modifica.avvio.calendario)
   ascoltatori.forEach((a) => a())
 }
 
@@ -76,5 +79,9 @@ export const azioniDesktop = {
 
   impostaPreferenze(preferenze: Preferenze) {
     if (stato.avvio) aggiorna({ avvio: { ...stato.avvio, preferenze } })
+  },
+
+  impostaCalendario(calendario: Calendario) {
+    if (stato.avvio) aggiorna({ avvio: { ...stato.avvio, calendario } })
   },
 }
