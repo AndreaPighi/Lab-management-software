@@ -164,6 +164,7 @@ pub fn run() {
             commands::clienti::registra_comunicazione,
             commands::clienti::elimina_comunicazione,
             commands::lavorazioni::elenchi_lavorazioni,
+            commands::lavorazioni::carico_consegne,
             commands::lavorazioni::lavorazioni,
             commands::lavorazioni::conteggi_lavorazioni,
             commands::lavorazioni::scheda_lavorazione,

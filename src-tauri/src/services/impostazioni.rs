@@ -83,6 +83,8 @@ pub struct Calendario {
     pub fine: String,
     /// Consegne evidenziate come vicine entro questi giorni lavorativi.
     pub preavviso_giorni: u32,
+    /// Con queste consegne una giornata è piena, e scegliendo la data si propone un giorno più libero (0 = mai).
+    pub giornata_piena: u32,
     pub chiusure: Vec<Chiusura>,
 }
 
@@ -93,6 +95,7 @@ impl Default for Calendario {
             inizio: "08:00".into(),
             fine: "19:30".into(),
             preavviso_giorni: 2,
+            giornata_piena: 5,
             chiusure: Vec::new(),
         }
     }
@@ -216,6 +219,9 @@ pub fn normalizza_calendario(d: &Calendario) -> Risultato<Calendario> {
     if !(1..=5).contains(&d.preavviso_giorni) {
         return Err(Errore::dominio("PREAVVISO", "Scegli da 1 a 5 giorni di preavviso."));
     }
+    if d.giornata_piena > 50 {
+        return Err(Errore::dominio("GIORNATA_PIENA", "Una giornata è piena al massimo con 50 consegne."));
+    }
     if d.chiusure.len() > 60 {
         return Err(Errore::dominio("CHIUSURE", "Al massimo 60 chiusure."));
     }
@@ -243,6 +249,7 @@ pub fn normalizza_calendario(d: &Calendario) -> Risultato<Calendario> {
         inizio: inizio.format("%H:%M").to_string(),
         fine: fine.format("%H:%M").to_string(),
         preavviso_giorni: d.preavviso_giorni,
+        giornata_piena: d.giornata_piena,
         chiusure,
     })
 }
@@ -296,6 +303,10 @@ mod test {
         assert_eq!(prova(Calendario { giorni_lavorativi: [false; 7], ..c.clone() }), "GIORNI");
         assert_eq!(prova(Calendario { inizio: "19:00".into(), fine: "08:00".into(), ..c.clone() }), "ORARIO");
         assert_eq!(prova(Calendario { preavviso_giorni: 0, ..c.clone() }), "PREAVVISO");
+        assert_eq!(prova(Calendario { giornata_piena: 99, ..c.clone() }), "GIORNATA_PIENA");
+        // Un calendario salvato da una versione precedente prende il valore predefinito.
+        let vecchio: Calendario = serde_json::from_str(r#"{"inizio":"09:00","preavvisoGiorni":3}"#).unwrap();
+        assert_eq!((vecchio.giornata_piena, vecchio.preavviso_giorni), (5, 3));
         let rovescia = Chiusura { dal: "2027-08-22".into(), al: "2027-08-09".into(), ..ferie.clone() };
         assert_eq!(prova(Calendario { chiusure: vec![rovescia], ..c.clone() }), "CHIUSURE");
         assert_eq!(prova(Calendario { chiusure: vec![Chiusura { nome: "".into(), ..ferie }], ..c }), "CHIUSURE");

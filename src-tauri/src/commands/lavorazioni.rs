@@ -1,6 +1,8 @@
 //! Comandi del modulo Lavorazioni: elenchi, elenco e scheda, salvataggio, stati, consegna,
 //! materiale restituito, rifacimenti, eliminazione, laboratori esterni.
 
+use std::collections::BTreeMap;
+
 use chrono::{Datelike, Local, NaiveDate};
 use serde::Serialize;
 use tauri::State;
@@ -126,6 +128,13 @@ pub async fn conteggi_lavorazioni(stato: State<'_, Stato>) -> Risultato<Conteggi
             attivita: attivita::da_fare_entro(conn, oggi, &s.utente.id)?,
         })
     })
+}
+
+/// Consegne già previste in ogni giorno, da oggi in poi (giorno → quante).
+#[tauri::command]
+pub async fn carico_consegne(stato: State<'_, Stato>, escludi: Option<String>) -> Risultato<BTreeMap<String, i64>> {
+    stato.sessione()?;
+    stato.con_db(|conn| lavorazioni::carico_consegne(conn, oggi(), escludi.as_deref()))
 }
 
 /// Il codice che avrà la prossima lavorazione ricevuta in quella data.

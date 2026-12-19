@@ -34,6 +34,7 @@ import { RigaLavorazione } from '../lavorazioni/componenti'
 import { eAperta, useElenchi } from '../lavorazioni/elenchi'
 import { useRisorsa } from '../useRisorsa'
 import { CampiScheda } from '../campi'
+import { Andamento } from './Andamento'
 import { PrezziConcordati } from './PrezziConcordati'
 import {
   DialogoCliente,
@@ -62,6 +63,7 @@ export function SchedaClienteDesktop() {
   const avviso = useAvviso()
   const puoEliminare = usePermesso('eliminazioni')
   const vedePrezzi = usePermesso('prezzi')
+  const vedeRiepiloghi = usePermesso('riepiloghi')
   const { dati, errore, ricarica } = useRisorsa(() => api.schedaCliente(id), [id])
   const lavori = useRisorsa(() => api.lavorazioni({ clienteId: id }), [id])
   const [linguetta, setLinguetta] = useState<Linguetta>('panoramica')
@@ -202,6 +204,7 @@ export function SchedaClienteDesktop() {
           <div className="flex min-w-0 flex-col gap-5">
             <Contatti studio={studio} contatti={contatti} onApri={(k) => setFinestra({ tipo: 'contatto', contatto: k })} onNuovo={(ruolo) => setFinestra({ tipo: 'contatto', contatto: null, ruolo })} />
             <LavorazioniCliente clienteId={c.id} archiviato={!!c.archiviatoIl} elenco={lavori.dati} />
+            {vedeRiepiloghi && <Andamento clienteId={c.id} contatti={contatti} aggiornamento={lavori.dati} />}
           </div>
           <div className="flex flex-col gap-5">
             <SchedaAttivita elenco={dati.attivita} clienteId={c.id} />

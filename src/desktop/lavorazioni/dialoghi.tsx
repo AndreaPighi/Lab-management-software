@@ -12,6 +12,7 @@ import { Campo, CampoTesto, Pulsante, Segmenti, Selezione, Suggerimento } from '
 import { dataBreve, traGiorni } from '../../lib/dates'
 import { aggiornaConteggi } from '../conteggi'
 import { ErroreGenerale, smista, type Errori } from '../errori'
+import { CaricoConsegna } from './CaricoConsegna'
 import { piuGiorniLavorativi, ricaricaElenchi, statoDellaFase, statoDi, useElenchi } from './elenchi'
 
 /** Il minimo di una lavorazione che serve a queste finestre. */
@@ -258,6 +259,7 @@ export function DialogoConsegna({ l, onChiudi, onFatto }: { l: Riferimento; onCh
             <CampoTesto type="time" value={ora} onChange={(x) => setOra(x.target.value)} className="w-28" />
           </Campo>
         </div>
+        <CaricoConsegna data={data} onCambia={setData} minimo={l.ricevutaIl} escludi={l.id} originale={l.consegnaIl} />
         <Campo etichetta="Motivo" aiuto="Facoltativo: resta nello storico della lavorazione." errore={errori.motivo}>
           <CampoTesto value={motivo} onChange={(x) => setMotivo(x.target.value)} maxLength={200} placeholder="es. richiesto dal dentista" />
         </Campo>
@@ -322,6 +324,7 @@ export function DialogoRifacimento({ l, onChiudi }: { l: Pick<Riferimento, 'id' 
         <Campo etichetta="Consegna entro il" errore={errori.consegna}>
           <CampoTesto type="date" value={consegna} min={traGiorni(0)} onChange={(x) => setConsegna(x.target.value)} className="w-44" />
         </Campo>
+        <CaricoConsegna data={consegna} onCambia={setConsegna} />
         <ErroreGenerale testo={generale} />
       </form>
     </Dialogo>

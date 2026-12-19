@@ -43,6 +43,8 @@ export interface Calendario {
   inizio: string
   fine: string
   preavvisoGiorni: number
+  /** Consegne con cui una giornata è piena; 0 = non avvisare mai. */
+  giornataPiena: number
   chiusure: Chiusura[]
 }
 
@@ -934,6 +936,8 @@ export const api = {
   /** Numeri del menu laterale: lavorazioni aperte e in ritardo, tappe di oggi, attività scadute o di oggi. */
   conteggiLavorazioni: () => chiama<{ aperte: number; inRitardo: number; giro: number; attivita: number }>('conteggi_lavorazioni'),
   schedaLavorazione: (id: Id) => chiama<SchedaLavorazioneApi>('scheda_lavorazione', { id }),
+  /** Consegne già previste in ogni giorno, da oggi in poi. */
+  caricoConsegne: (escludi: Id | null) => chiama<Record<string, number>>('carico_consegne', { escludi }),
   prossimoCodice: (ricevutaIl: string | null) => chiama<string>('prossimo_codice', { ricevutaIl }),
   salvaLavorazione: (id: Id | null, dati: DatiLavorazione) => chiama<LavorazioneApi>('salva_lavorazione', { id, dati }),
   cambiaStato: (id: Id, dati: DatiCambioStato) => chiama<LavorazioneApi>('cambia_stato_lavorazione', { id, dati }),
@@ -984,7 +988,8 @@ export const api = {
   salvaRiquadriOggi: (riquadri: RiquadroApi[]) => chiama<RiquadroApi[]>('salva_riquadri_oggi', { riquadri }),
   cerca: (testo: string) => chiama<TrovatoApi[]>('cerca', { testo }),
   riepilogoMensile: (anno: number, mese: number) => chiama<RiepilogoMensileApi>('riepilogo_mensile', { anno, mese }),
-  statistiche: (da: string, a: string) => chiama<StatisticheApi>('statistiche', { da, a }),
+  statistiche: (da: string, a: string, filtro?: { clienteId?: Id; dentistaId?: Id }) =>
+    chiama<StatisticheApi>('statistiche', { da, a, filtro: filtro ?? null }),
   esportaRiepilogo: (anno: number, mese: number) => chiama<EsportatoApi>('esporta_riepilogo', { anno, mese }),
   esportaLavorazioni: (ids: Id[]) => chiama<EsportatoApi>('esporta_lavorazioni', { ids }),
   esportaClienti: (ids: Id[]) => chiama<EsportatoApi>('esporta_clienti', { ids }),

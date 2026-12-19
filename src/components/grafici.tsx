@@ -67,7 +67,7 @@ export function ColonneRaggruppate({
         .grafico-serie { --serie-0: ${SERIE[0].chiaro}; --serie-1: ${SERIE[1].chiaro}; }
         .dark .grafico-serie { --serie-0: ${SERIE[0].scuro}; --serie-1: ${SERIE[1].scuro}; }
       `}</style>
-      <div className="mb-3 flex flex-wrap gap-4" aria-hidden="true">
+      <div className={cx('mb-3 flex flex-wrap gap-4', serie.length < 2 && 'hidden')} aria-hidden="true">
         {serie.map((nome, i) => (
           <span key={nome} className="inline-flex items-center gap-2 text-[0.84rem] text-fg-2">
             <span className="size-2.5 rounded-sm" style={{ background: `var(--serie-${i})` }} />
@@ -76,7 +76,7 @@ export function ColonneRaggruppate({
           </span>
         ))}
       </div>
-      <div className="relative flex gap-2" style={{ height: altezza }}>
+      <div className={cx('relative flex gap-2', serie.length < 2 && 'mt-7')} style={{ height: altezza }}>
         <div className="relative w-6 shrink-0" aria-hidden="true">
           {tacche.map((t) => (
             <span key={t} className="tabular absolute right-0 -translate-y-1/2 text-[0.72rem] text-fg-3" style={{ bottom: `${(t / max) * 100}%` }}>

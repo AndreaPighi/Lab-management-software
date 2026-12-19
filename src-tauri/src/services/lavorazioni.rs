@@ -6,7 +6,7 @@
 //!   "Presso laboratorio esterno" chiede il laboratorio e il rientro previsto.
 //! - Chi non ha il permesso "prezzi" non riceve i prezzi e non li cambia: li mette il programma, dal listino.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use chrono::{Datelike, NaiveDate, NaiveTime};
 use rusqlite::{Connection, OptionalExtension, Row, params};
@@ -518,6 +518,20 @@ pub fn conteggi(conn: &Connection, oggi: NaiveDate, ora: NaiveTime) -> Risultato
         params![oggi, ora],
         |r| Ok(Conteggi { aperte: r.get(0)?, in_ritardo: r.get(1)? }),
     )?)
+}
+
+/// Quante consegne ci sono già in ogni giorno, da oggi in poi: per non riempire troppo una giornata.
+/// Le sospese non contano (la loro data è in forse), e nemmeno la lavorazione che si sta modificando.
+pub fn carico_consegne(conn: &Connection, oggi: NaiveDate, escludi: Option<&str>) -> Risultato<BTreeMap<String, i64>> {
+    let mut st = conn.prepare(
+        "SELECT j.due_on, COUNT(*) FROM jobs j JOIN job_statuses s ON s.id = j.status_id
+         WHERE s.phase IN ('to_start', 'in_progress', 'try_in', 'external', 'ready') AND j.due_on >= ?1 AND j.id IS NOT ?2
+         GROUP BY j.due_on",
+    )?;
+    let v = st
+        .query_map(params![oggi.format(FORMATO_DATA).to_string(), escludi], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<BTreeMap<_, _>>>()?;
+    Ok(v)
 }
 
 /* ------------------------------------------------------------------ Codice */
@@ -1241,6 +1255,12 @@ pub(crate) mod test {
         // Consegna il 23/12 entro le 12:00.
         let l = salva(&conn, None, &lavoro(&c, Some(&k)), &titolare).unwrap();
         salva(&conn, None, &DatiLavorazione { consegna_ora: None, ..lavoro(&c, Some(&k)) }, &titolare).unwrap();
+
+        // Il carico conta le consegne di ogni giorno, senza la lavorazione che si sta modificando.
+        let carico = |oggi: &str, escludi: Option<&str>| carico_consegne(&conn, giorno(oggi), escludi).unwrap().into_iter().collect::<Vec<_>>();
+        assert_eq!(carico("2026-12-18", None), vec![("2026-12-23".to_string(), 2)]);
+        assert_eq!(carico("2026-12-18", Some(&l.id)), vec![("2026-12-23".to_string(), 1)]);
+        assert!(carico("2026-12-24", None).is_empty());
 
         let n = conteggi(&conn, giorno("2026-12-22"), ora("18:00")).unwrap();
         assert_eq!((n.aperte, n.in_ritardo), (2, 0));

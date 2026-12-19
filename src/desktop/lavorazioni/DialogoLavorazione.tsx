@@ -28,6 +28,7 @@ import { CampiModulo, useCampi, valoriCambiati } from '../campi'
 import { ErroreGenerale, smista, type Errori } from '../errori'
 import { nomeCompleto, piuGiorniLavorativi, useElenchi } from './elenchi'
 import { centesimi, proposta, testoPrezzo, type Proposta } from './listino'
+import { CaricoConsegna } from './CaricoConsegna'
 import { SceltaTipologia } from './SceltaTipologia'
 
 interface VoceBozza {
@@ -405,6 +406,13 @@ export function DialogoLavorazione({
                 </button>
               ))}
             </div>
+            <CaricoConsegna
+              data={consegnaIl}
+              onCambia={(g) => { setConsegnaIl(g); tocca('consegna') }}
+              minimo={ricevutaIl}
+              escludi={lavorazione?.id}
+              originale={lavorazione?.consegnaIl}
+            />
             <div className="grid grid-cols-2 gap-3">
               <Campo etichetta="Entro le ore" aiuto="Facoltativo" errore={errore('ora')}>
                 <CampoTesto type="time" value={consegnaOra} onChange={(x) => { setConsegnaOra(x.target.value); tocca('ora') }} />

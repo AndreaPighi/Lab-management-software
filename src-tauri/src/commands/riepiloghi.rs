@@ -13,7 +13,7 @@ use crate::services::esporta;
 use crate::services::impostazioni;
 use crate::services::registro::registra;
 use crate::services::ricerca::{self, Trovato};
-use crate::services::riepiloghi::{self, RiepilogoMensile, Statistiche, nome_mese};
+use crate::services::riepiloghi::{self, FiltroStatistiche, RiepilogoMensile, Statistiche, nome_mese};
 use crate::stato::Stato;
 
 fn vede_prezzi(s: &Sessione) -> bool {
@@ -59,10 +59,10 @@ pub async fn riepilogo_mensile(stato: State<'_, Stato>, anno: i32, mese: u32) ->
 }
 
 #[tauri::command]
-pub async fn statistiche(stato: State<'_, Stato>, da: String, a: String) -> Risultato<Statistiche> {
+pub async fn statistiche(stato: State<'_, Stato>, da: String, a: String, filtro: Option<FiltroStatistiche>) -> Risultato<Statistiche> {
     let s = stato.sessione()?;
     richiedi(&s, Permesso::Riepiloghi)?;
-    stato.con_db(|conn| riepiloghi::statistiche(conn, &da, &a, vede_prezzi(&s)))
+    stato.con_db(|conn| riepiloghi::statistiche(conn, &da, &a, &filtro.unwrap_or_default(), vede_prezzi(&s)))
 }
 
 /* ------------------------------------------------------------------ Esportazioni */

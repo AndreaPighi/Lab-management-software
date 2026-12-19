@@ -94,7 +94,7 @@ export function CalendarioDesktop() {
                 </div>
                 <p className="mt-3 text-[0.84rem] text-fg-3">In agenda queste ore sono evidenziate; la griglia parte un’ora prima e finisce un’ora dopo.</p>
               </Scheda>
-              <Scheda titolo="Consegne" icona={<Truck />}>
+              <Scheda titolo="Consegne" icona={<Truck />} corpo="flex flex-col gap-4 p-4">
                 <Campo etichetta="Segnala le consegne in arrivo con" aiuto="Le lavorazioni da consegnare entro questo margine sono evidenziate negli elenchi.">
                   <Selezione value={String(dati.preavvisoGiorni)} onChange={(e) => cambia('preavvisoGiorni', Number(e.target.value))} className="w-72">
                     {[1, 2, 3, 4, 5].map((n) => (
@@ -102,6 +102,14 @@ export function CalendarioDesktop() {
                         {n === 1 ? '1 giorno lavorativo' : `${n} giorni lavorativi`} di anticipo
                       </option>
                     ))}
+                  </Selezione>
+                </Campo>
+                <Campo etichetta="Una giornata è piena con" aiuto="Scegliendo una consegna in un giorno pieno, il programma propone un giorno più libero.">
+                  <Selezione value={String(dati.giornataPiena)} onChange={(e) => cambia('giornataPiena', Number(e.target.value))} className="w-72">
+                    {[...new Set([2, 3, 4, 5, 6, 8, 10, 12, 15, 20, dati.giornataPiena])].filter(Boolean).sort((a, b) => a - b).map((n) => (
+                      <option key={n} value={n}>{n} consegne</option>
+                    ))}
+                    <option value="0">Non avvisare</option>
                   </Selezione>
                 </Campo>
               </Scheda>

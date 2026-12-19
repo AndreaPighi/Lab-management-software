@@ -11,8 +11,8 @@
 use std::collections::HashMap;
 
 use chrono::{Datelike, Duration, Months, NaiveDate};
-use rusqlite::{Connection, params};
-use serde::Serialize;
+use rusqlite::{Connection, ToSql, params};
+use serde::{Deserialize, Serialize};
 
 use super::clienti::nome_contatto;
 use super::lavorazioni::{FORMATO_DATA, data};
@@ -290,10 +290,20 @@ pub struct Statistiche {
 const CONSEGNATA: &str = "s.phase = 'delivered' AND date(j.delivered_at, 'localtime') BETWEEN ?1 AND ?2";
 const VALORE: &str = "(SELECT COALESCE(SUM(i.price_cents), 0) FROM job_items i WHERE i.job_id = j.id)";
 
-fn consegnate_per(conn: &Connection, sql: &str, da: &str, a: &str, vede_prezzi: bool) -> Risultato<Vec<Consegnate>> {
+/// Solo le lavorazioni di un cliente o di un dentista; vuoto = tutte.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct FiltroStatistiche {
+    pub cliente_id: Option<String>,
+    pub dentista_id: Option<String>,
+}
+
+const FILTRO: &str = "(?3 IS NULL OR j.client_id = ?3) AND (?4 IS NULL OR j.prescriber_id = ?4)";
+
+fn consegnate_per(conn: &Connection, sql: &str, parametri: &[&dyn ToSql], vede_prezzi: bool) -> Risultato<Vec<Consegnate>> {
     let mut st = conn.prepare(sql)?;
     let v = st
-        .query_map(params![da, a], |r| {
+        .query_map(parametri, |r| {
             Ok(Consegnate {
                 id: r.get(0)?,
                 nome: r.get(1)?,
@@ -306,7 +316,7 @@ fn consegnate_per(conn: &Connection, sql: &str, da: &str, a: &str, vede_prezzi: 
     Ok(v)
 }
 
-pub fn statistiche(conn: &Connection, da: &str, a: &str, vede_prezzi: bool) -> Risultato<Statistiche> {
+pub fn statistiche(conn: &Connection, da: &str, a: &str, filtro: &FiltroStatistiche, vede_prezzi: bool) -> Risultato<Statistiche> {
     let inizio = data(da, "DA", "Dal")?;
     let fine = data(a, "A", "Al")?;
     if fine < inizio {
@@ -317,32 +327,35 @@ pub fn statistiche(conn: &Connection, da: &str, a: &str, vede_prezzi: bool) -> R
     }
     let (da, a) = (inizio.format(FORMATO_DATA).to_string(), fine.format(FORMATO_DATA).to_string());
 
-    let ricevute: i64 = conn.query_row("SELECT COUNT(*) FROM jobs WHERE received_on BETWEEN ?1 AND ?2", params![da, a], |r| r.get(0))?;
+    let parametri: &[&dyn ToSql] = params![da, a, filtro.cliente_id, filtro.dentista_id];
+
+    let ricevute: i64 =
+        conn.query_row(&format!("SELECT COUNT(*) FROM jobs j WHERE j.received_on BETWEEN ?1 AND ?2 AND {FILTRO}"), parametri, |r| r.get(0))?;
     let (consegnate, puntuali, giorni_medi, valore): (i64, i64, Option<f64>, i64) = conn.query_row(
         &format!(
             "SELECT COUNT(*), COALESCE(SUM(date(j.delivered_at, 'localtime') <= j.due_on), 0),
                     AVG(julianday(date(j.delivered_at, 'localtime')) - julianday(j.received_on)), COALESCE(SUM({VALORE}), 0)
-             FROM jobs j JOIN job_statuses s ON s.id = j.status_id WHERE {CONSEGNATA}"
+             FROM jobs j JOIN job_statuses s ON s.id = j.status_id WHERE {CONSEGNATA} AND {FILTRO}"
         ),
-        params![da, a],
+        parametri,
         |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
     )?;
 
-    let mut st = conn.prepare(
-        "SELECT COALESCE(NULLIF(trim(remake_reason), ''), 'Senza motivo'), COUNT(*) FROM jobs
-         WHERE remake_of_id IS NOT NULL AND received_on BETWEEN ?1 AND ?2 GROUP BY 1 ORDER BY 2 DESC, 1",
-    )?;
+    let mut st = conn.prepare(&format!(
+        "SELECT COALESCE(NULLIF(trim(j.remake_reason), ''), 'Senza motivo'), COUNT(*) FROM jobs j
+         WHERE j.remake_of_id IS NOT NULL AND j.received_on BETWEEN ?1 AND ?2 AND {FILTRO} GROUP BY 1 ORDER BY 2 DESC, 1"
+    ))?;
     let motivi_rifacimento = st
-        .query_map(params![da, a], |r| Ok(Conteggio { nome: r.get(0)?, quante: r.get(1)? }))?
+        .query_map(parametri, |r| Ok(Conteggio { nome: r.get(0)?, quante: r.get(1)? }))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let rifacimenti = motivi_rifacimento.iter().map(|m| m.quante).sum();
 
     let mut st = conn.prepare(&format!(
         "SELECT t.name, COUNT(DISTINCT j.id) FROM jobs j JOIN job_items i ON i.job_id = j.id JOIN job_types t ON t.id = i.job_type_id
-         WHERE j.received_on BETWEEN ?1 AND ?2 GROUP BY t.id ORDER BY 2 DESC, t.name LIMIT {VOCI_IN_CLASSIFICA}"
+         WHERE j.received_on BETWEEN ?1 AND ?2 AND {FILTRO} GROUP BY t.id ORDER BY 2 DESC, t.name LIMIT {VOCI_IN_CLASSIFICA}"
     ))?;
     let per_tipologia = st
-        .query_map(params![da, a], |r| Ok(Conteggio { nome: r.get(0)?, quante: r.get(1)? }))?
+        .query_map(parametri, |r| Ok(Conteggio { nome: r.get(0)?, quante: r.get(1)? }))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
 
     let ordine = if vede_prezzi { "5 DESC, 4 DESC" } else { "4 DESC" };
@@ -351,10 +364,9 @@ pub fn statistiche(conn: &Connection, da: &str, a: &str, vede_prezzi: bool) -> R
         &format!(
             "SELECT c.id, c.name, c.city, COUNT(*), COALESCE(SUM({VALORE}), 0)
              FROM jobs j JOIN job_statuses s ON s.id = j.status_id JOIN clients c ON c.id = j.client_id
-             WHERE {CONSEGNATA} GROUP BY c.id ORDER BY {ordine}, 2 LIMIT {VOCI_IN_CLASSIFICA}"
+             WHERE {CONSEGNATA} AND {FILTRO} GROUP BY c.id ORDER BY {ordine}, 2 LIMIT {VOCI_IN_CLASSIFICA}"
         ),
-        &da,
-        &a,
+        parametri,
         vede_prezzi,
     )?;
     let per_dentista = consegnate_per(
@@ -363,10 +375,9 @@ pub fn statistiche(conn: &Connection, da: &str, a: &str, vede_prezzi: bool) -> R
             "SELECT k.id, trim(k.title || ' ' || k.first_name || ' ' || k.last_name), c.name, COUNT(*), COALESCE(SUM({VALORE}), 0)
              FROM jobs j JOIN job_statuses s ON s.id = j.status_id JOIN client_contacts k ON k.id = j.prescriber_id
              JOIN clients c ON c.id = k.client_id
-             WHERE {CONSEGNATA} GROUP BY k.id ORDER BY {ordine}, 2 LIMIT {VOCI_IN_CLASSIFICA}"
+             WHERE {CONSEGNATA} AND {FILTRO} GROUP BY k.id ORDER BY {ordine}, 2 LIMIT {VOCI_IN_CLASSIFICA}"
         ),
-        &da,
-        &a,
+        parametri,
         vede_prezzi,
     )?;
 
@@ -378,8 +389,10 @@ pub fn statistiche(conn: &Connection, da: &str, a: &str, vede_prezzi: bool) -> R
         m = m.checked_add_months(Months::new(1)).unwrap_or(fine + Duration::days(1));
     }
     let indice: HashMap<String, usize> = mesi.iter().enumerate().map(|(i, m)| (m.mese.clone(), i)).collect();
-    let mut st = conn.prepare("SELECT substr(received_on, 1, 7), COUNT(*) FROM jobs WHERE received_on BETWEEN ?1 AND ?2 GROUP BY 1")?;
-    for r in st.query_map(params![da, a], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))? {
+    let mut st = conn.prepare(&format!(
+        "SELECT substr(j.received_on, 1, 7), COUNT(*) FROM jobs j WHERE j.received_on BETWEEN ?1 AND ?2 AND {FILTRO} GROUP BY 1"
+    ))?;
+    for r in st.query_map(parametri, |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))? {
         let (mese, n) = r?;
         if let Some(&i) = indice.get(&mese) {
             mesi[i].ricevute = n;
@@ -387,9 +400,9 @@ pub fn statistiche(conn: &Connection, da: &str, a: &str, vede_prezzi: bool) -> R
     }
     let mut st = conn.prepare(&format!(
         "SELECT substr(date(j.delivered_at, 'localtime'), 1, 7), COUNT(*), COALESCE(SUM({VALORE}), 0)
-         FROM jobs j JOIN job_statuses s ON s.id = j.status_id WHERE {CONSEGNATA} GROUP BY 1"
+         FROM jobs j JOIN job_statuses s ON s.id = j.status_id WHERE {CONSEGNATA} AND {FILTRO} GROUP BY 1"
     ))?;
-    for r in st.query_map(params![da, a], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?)))? {
+    for r in st.query_map(parametri, |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?)))? {
         let (mese, n, valore) = r?;
         if let Some(&i) = indice.get(&mese) {
             mesi[i].consegnate = n;
@@ -398,8 +411,8 @@ pub fn statistiche(conn: &Connection, da: &str, a: &str, vede_prezzi: bool) -> R
     }
 
     Ok(Statistiche {
-        da,
-        a,
+        da: da.clone(),
+        a: a.clone(),
         ricevute,
         consegnate,
         puntuali,
@@ -423,6 +436,8 @@ pub(crate) mod test {
     use crate::services::lavorazioni::test::{lavoro, studio};
     use crate::services::lavorazioni::{self, DatiCambioStato, DatiLavorazione, DatiVoce, Lavorazione};
     use crate::services::accesso::Sessione;
+
+    const TUTTE: FiltroStatistiche = FiltroStatistiche { cliente_id: None, dentista_id: None };
 
     /// Consegna la lavorazione e ne fissa l'istante di consegna (UTC).
     pub fn consegna(conn: &Connection, s: &Sessione, l: &Lavorazione, istante: &str) {
@@ -512,7 +527,7 @@ pub(crate) mod test {
         let ricevuto_il = NaiveDate::from_ymd_opt(2026, 11, 15).unwrap();
         lavorazioni::crea_rifacimento(&conn, &a.id, "Colore non corretto", true, "2026-11-25", &titolare, ricevuto_il).unwrap();
 
-        let s = statistiche(&conn, "2026-10-01", "2026-11-30", true).unwrap();
+        let s = statistiche(&conn, "2026-10-01", "2026-11-30", &TUTTE, true).unwrap();
         assert_eq!((s.ricevute, s.consegnate, s.puntuali), (4, 2, 1));
         assert_eq!(s.giorni_medi, Some(7.5));
         assert_eq!(s.valore_cent, Some(30000));
@@ -524,9 +539,24 @@ pub(crate) mod test {
         assert_eq!(s.per_dentista[0].nome, "Dott. Anna Verdi");
         assert_eq!(s.per_mese.iter().map(|m| (m.mese.as_str(), m.ricevute, m.consegnate)).collect::<Vec<_>>(), vec![("2026-10", 1, 1), ("2026-11", 3, 1)]);
 
-        let senza = statistiche(&conn, "2026-10-01", "2026-11-30", false).unwrap();
+        // Di un solo cliente o di un solo dentista: gli altri non contano.
+        let (bianchi, neri) = studio(&conn, &titolare, "Studio Bianchi");
+        let d = lavorazioni::salva(&conn, None, &lavoro(&bianchi, Some(&neri)), &titolare).unwrap();
+        conn.execute("UPDATE jobs SET received_on = '2026-10-05' WHERE id = ?1", [&d.id]).unwrap();
+        let di = |cliente: Option<&str>, dentista: Option<&str>| {
+            let f = FiltroStatistiche { cliente_id: cliente.map(Into::into), dentista_id: dentista.map(Into::into) };
+            let s = statistiche(&conn, "2026-10-01", "2026-11-30", &f, true).unwrap();
+            (s.ricevute, s.consegnate, s.rifacimenti, s.per_mese.iter().map(|m| m.ricevute).sum::<i64>(), s.per_cliente.len())
+        };
+        assert_eq!(di(None, None), (5, 2, 1, 5, 1));
+        assert_eq!(di(Some(&rossi), None), (4, 2, 1, 4, 1));
+        assert_eq!(di(Some(&bianchi), None), (1, 0, 0, 1, 0));
+        assert_eq!(di(Some(&rossi), Some(&neri)), (0, 0, 0, 0, 0));
+        assert_eq!(di(None, Some(&verdi)), (4, 2, 1, 4, 1));
+
+        let senza = statistiche(&conn, "2026-10-01", "2026-11-30", &TUTTE, false).unwrap();
         assert!(senza.valore_cent.is_none() && senza.per_mese.iter().all(|m| m.valore_cent.is_none()));
-        assert_eq!(statistiche(&conn, "2026-11-30", "2026-10-01", true).unwrap_err().codice(), "A");
-        assert_eq!(statistiche(&conn, "2020-01-01", "2026-10-01", true).unwrap_err().codice(), "A");
+        assert_eq!(statistiche(&conn, "2026-11-30", "2026-10-01", &TUTTE, true).unwrap_err().codice(), "A");
+        assert_eq!(statistiche(&conn, "2020-01-01", "2026-10-01", &TUTTE, true).unwrap_err().codice(), "A");
     }
 }

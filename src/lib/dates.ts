@@ -94,6 +94,8 @@ export interface CalendarioLaboratorio {
   inizio: string
   fine: string
   preavvisoGiorni: number
+  /** Consegne con cui una giornata è piena; 0 = non avvisare mai. */
+  giornataPiena: number
   chiusure: { nome: string; dal: DataISO; al: DataISO; ogniAnno: boolean }[]
 }
 
@@ -102,6 +104,7 @@ let calendario: CalendarioLaboratorio = {
   inizio: '08:00',
   fine: '19:30',
   preavvisoGiorni: 2,
+  giornataPiena: 5,
   chiusure: [],
 }
 
