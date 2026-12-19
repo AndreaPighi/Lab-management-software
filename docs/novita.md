@@ -2,15 +2,18 @@ Versione di prova del gestionale del Laboratorio Odontotecnico Christian, prima 
 
 ## Novità
 
-- **Listino prezzi:** in Impostazioni → Tipologie e listino si scrive il prezzo accanto a ogni tipologia. Quando registri un lavoro il prezzo si compila da solo, per elemento, per arcata o a pezzo. Nella scheda di uno studio si possono mettere i prezzi concordati solo con lui.
-- **Scelta della tipologia più veloce:** si cerca scrivendo, e le più usate sono in cima.
-- **Giornate piene:** scegliendo la consegna vedi quante ce ne sono già quel giorno. Se è pieno o il laboratorio è chiuso, il programma ti propone il giorno libero più vicino.
-- **Andamento dello studio:** nella scheda del cliente, gli ultimi 12 mesi con puntualità, rifacimenti, valore e lavori più richiesti, anche per singolo dentista.
-- **Schermo laboratorio:** dalla pagina Oggi si apre una schermata a tutto schermo con le consegne in grande, da tenere accesa al banco o su un secondo monitor. Non mostra i nomi dei pazienti né i prezzi. Esc la chiude.
+- **Profilo di assistenza:** il titolare può creare, in Impostazioni → Profili, un profilo con ruolo «Assistenza» per chi si occupa della manutenzione del programma. Entra con una password di almeno 8 caratteri e con **Ctrl + Maiusc + A**, senza comparire nella scelta del profilo.
+  - Mentre è dentro, in alto compare la barra «Accesso assistenza», e ogni modifica resta nel registro con il suo nome.
+  - Nelle Impostazioni si legge sempre chi è l'assistenza tecnica.
+  - Da quel momento profili, stati, campi personalizzati, privacy, ripristino delle copie e aggiornamenti li gestisce l'assistenza; il titolare tiene tutto il lavoro di ogni giorno, compresi listino, elenchi, agenda e orari e copie di sicurezza.
+- **Entrare senza PIN:** un profilo può entrare senza PIN. Se è l'unico, il programma si apre direttamente e non si blocca. In questo caso è importante proteggere l'account di Windows con una password.
+- **Impostazioni più semplici:** chi non si occupa della manutenzione vede solo le pagine che gli servono.
+
+Nella versione 0.3.0: listino prezzi con il prezzo che si compila da solo, avviso sulle giornate piene, andamento dello studio e schermo laboratorio.
 
 ## Come si aggiorna
 
-Nel programma: Impostazioni → Programma → **Controlla aggiornamenti**. I dati restano al loro posto e prima dell'aggiornamento viene fatta una copia di sicurezza.
+Nel programma: Impostazioni → Programma → **Controlla aggiornamenti**. I dati restano al loro posto e prima dell'aggiornamento viene fatta una copia di sicurezza. Se c'è un profilo di assistenza, l'aggiornamento lo fa l'assistenza.
 
 ## Come si installa la prima volta
 
