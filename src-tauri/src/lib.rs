@@ -153,6 +153,7 @@ pub fn run() {
             commands::clienti::clienti_simili,
             commands::clienti::etichette,
             commands::clienti::salva_cliente,
+            commands::clienti::salva_prezzo_cliente,
             commands::clienti::archivia_cliente,
             commands::clienti::elimina_cliente,
             commands::clienti::salva_contatto,

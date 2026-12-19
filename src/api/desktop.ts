@@ -88,6 +88,9 @@ export interface VoceElencoApi {
   fase: Fase | null
   categoriaId: Id | null
   perElementi: boolean | null
+  aPezzi: boolean | null
+  /** Prezzo di listino di una tipologia. */
+  prezzoCent: number | null
   daRestituire: boolean | null
   predefinita: boolean | null
   tappa: 'ritiro' | 'tappa' | null
@@ -135,6 +138,9 @@ export interface DatiVoceElenco {
   fase?: Fase
   categoriaId?: Id
   perElementi?: boolean
+  aPezzi?: boolean
+  /** Non indicato: resta com'è. null: si toglie dal listino. */
+  prezzoCent?: number | null
   daRestituire?: boolean
   predefinita?: boolean
 }
@@ -293,6 +299,8 @@ export interface SchedaClienteApi {
   comunicazioni: ComunicazioneApi[]
   /** Aperte e completate negli ultimi 14 giorni, compresi ritiri e tappe. */
   attivita: AttivitaApi[]
+  /** Prezzi concordati, diversi dal listino; vuoto per chi non vede i prezzi. */
+  prezzi: PrezzoClienteApi[]
 }
 
 /* ------------------------------------------------------------------ Lavorazioni */
@@ -324,9 +332,21 @@ export interface TipologiaApi {
   id: Id
   categoriaId: Id
   nome: string
-  /** Vero: si scelgono gli elementi dentali; falso: si indica l'arcata. */
+  /** Vero: si scelgono gli elementi dentali; falso: si indica l'arcata, oppure quanti pezzi. */
   perElementi: boolean
+  /** Si indica solo la quantità (attacchi, saldature…). */
+  aPezzi: boolean
   attiva: boolean
+  /** Prezzo di listino per elemento, arcata o pezzo; null se non c'è o se non si possono vedere i prezzi. */
+  prezzoCent: number | null
+  /** In quante voci è stata usata. */
+  usi: number
+}
+
+/** Prezzo concordato con un cliente, al posto di quello di listino. */
+export interface PrezzoClienteApi {
+  tipologiaId: Id
+  prezzoCent: number
 }
 
 export interface LaboratorioEsternoApi {
@@ -896,6 +916,8 @@ export const api = {
   clientiSimili: (nome: string, escluso?: Id) => chiama<ClienteSimile[]>('clienti_simili', { nome, escluso: escluso ?? null }),
   etichette: () => chiama<string[]>('etichette'),
   salvaCliente: (id: Id | null, dati: DatiCliente) => chiama<ClienteApi>('salva_cliente', { id, dati }),
+  salvaPrezzoCliente: (clienteId: Id, tipologiaId: Id, prezzoCent: number | null) =>
+    chiama<PrezzoClienteApi[]>('salva_prezzo_cliente', { clienteId, tipologiaId, prezzoCent }),
   archiviaCliente: (id: Id, archiviato: boolean) => chiama<ClienteApi>('archivia_cliente', { id, archiviato }),
   eliminaCliente: (id: Id, conferma: string) => chiama<void>('elimina_cliente', { id, conferma }),
   salvaContatto: (id: Id | null, clienteId: Id, dati: DatiContatto) => chiama<ContattoApi>('salva_contatto', { id, clienteId, dati }),

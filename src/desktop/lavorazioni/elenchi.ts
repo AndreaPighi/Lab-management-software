@@ -5,12 +5,15 @@
  */
 import { useEffect, useSyncExternalStore } from 'react'
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
+import { useDesktop } from '../../api/sessione-desktop'
 import { api, type Arcata, type ElenchiApi, type PrioritaApi, type StatoLavorazioneApi, type VoceBreve } from '../../api/desktop'
 import { FASI_APERTE, type Fase, type Id } from '../../api/types'
 import { aISO, daISO, eLavorativo, oggi } from '../../lib/dates'
 
 let valore: ElenchiApi | null = null
 let inCorso: Promise<void> | null = null
+/** L'accesso per cui sono stati caricati: i prezzi di listino arrivano solo a chi può vederli. */
+let accesso: unknown = null
 const ascoltatori = new Set<() => void>()
 
 export function ricaricaElenchi() {
@@ -29,9 +32,12 @@ export function ricaricaElenchi() {
 
 /** Null finché gli elenchi non sono arrivati (pochi millisecondi alla prima apertura). */
 export function useElenchi() {
+  const sessione = useDesktop((s) => s.sessione)
   useEffect(() => {
-    if (!valore && !inCorso) void ricaricaElenchi()
-  }, [])
+    if (!sessione || (inCorso && accesso === sessione)) return
+    accesso = sessione
+    void ricaricaElenchi()
+  }, [sessione])
   return useSyncExternalStore(
     (cb) => {
       ascoltatori.add(cb)

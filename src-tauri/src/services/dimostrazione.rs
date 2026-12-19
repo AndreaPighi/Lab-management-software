@@ -17,6 +17,7 @@ use super::clienti::{self, Canale, DatiCliente, DatiComunicazione, DatiContatto,
 use super::elenchi::{self, DatiLaboratorioEsterno};
 use super::impostazioni::{self, Laboratorio};
 use super::lavorazioni::{self, Arcata, DatiCambioStato, DatiLavorazione, DatiMateriale, DatiVoce};
+use super::listino;
 use super::pazienti::DatiPaziente;
 use crate::errore::Risultato;
 
@@ -73,6 +74,30 @@ fn denti(tipologia: &str, elementi: &[u8], materiale: &str, colore: &str, euro: 
 fn arcata(tipologia: &str, arcata: Arcata, materiale: &str, colore: &str, euro: i64) -> DatiVoce {
     DatiVoce { arcata: Some(arcata), ..denti(tipologia, &[], materiale, colore, euro) }
 }
+
+/// Listino inventato, in euro: per elemento o per arcata.
+const LISTINO: [(&str, i64); 20] = [
+    ("tp-corona", 280),
+    ("tp-ponte", 260),
+    ("tp-faccetta", 260),
+    ("tp-intarsio", 190),
+    ("tp-perno", 70),
+    ("tp-provvisorio", 45),
+    ("tp-corona-imp", 340),
+    ("tp-ponte-imp", 350),
+    ("tp-abutment", 180),
+    ("tp-toronto", 3200),
+    ("tp-barra", 900),
+    ("tp-totale", 475),
+    ("tp-parziale", 420),
+    ("tp-scheletrato", 480),
+    ("tp-mascherina", 110),
+    ("tp-contenzione", 110),
+    ("tp-bite", 150),
+    ("tp-paradenti", 90),
+    ("tp-riparazione", 70),
+    ("tp-ribasatura", 50),
+];
 
 /// Il giorno a `n` giorni da oggi, spostato fuori dal fine settimana (indietro se passato, avanti se futuro).
 fn feriale(oggi: NaiveDate, n: i64) -> NaiveDate {
@@ -140,6 +165,11 @@ pub fn prepara(conn: &Connection, oggi: NaiveDate) -> Risultato<Sessione> {
     let laboratorio_esterno = elenchi::salva_laboratorio_esterno(conn, None, &esterno, t)?.id;
     let clienti = registra_clienti(conn, t)?;
     let dentisti = registra_dentisti(conn, &clienti, t)?;
+    for (tipologia, euro) in LISTINO {
+        conn.execute("UPDATE job_types SET price_cents = ?2 WHERE id = ?1", params![tipologia, euro * 100])?;
+    }
+    // Uno studio ha un prezzo concordato per i bite.
+    listino::salva_prezzo_cliente(conn, &clienti["aurora"], "tp-bite", Some(13_000), t)?;
     let scena = Scena { conn, oggi, titolare, segretario, clienti, dentisti, laboratorio_esterno, campo_ritenzione };
 
     let mut bozze = lavori_recenti();

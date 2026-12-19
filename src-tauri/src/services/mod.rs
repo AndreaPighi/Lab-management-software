@@ -16,6 +16,7 @@ pub mod esporta;
 pub mod giro;
 pub mod impostazioni;
 pub mod lavorazioni;
+pub mod listino;
 pub mod pazienti;
 pub mod privacy;
 pub mod registro;

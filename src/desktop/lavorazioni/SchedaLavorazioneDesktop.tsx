@@ -419,7 +419,7 @@ function Voci({ e, l, vedePrezzi }: { e: ElenchiApi; l: LavorazioneApi; vedePrez
               <td className="px-4 py-2.5">
                 <p className="font-medium text-fg">{nomeTipologia(e, v.tipologiaId)}</p>
                 <p className="text-[0.82rem] text-fg-3">
-                  {[doveVoce(v), v.quantita > 1 && `${v.quantita} elementi`, v.note].filter(Boolean).join(' · ')}
+                  {[doveVoce(v), v.quantita > 1 && `${v.quantita} ${v.elementi.length ? 'elementi' : 'pezzi'}`, v.note].filter(Boolean).join(' · ')}
                 </p>
               </td>
               <td className="px-4 py-2.5 text-fg-2">{v.materiale || '—'}</td>

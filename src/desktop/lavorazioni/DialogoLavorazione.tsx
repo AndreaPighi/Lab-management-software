@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
-import { AlertCircle, Info, Plus, Trash2, UserCheck, X } from 'lucide-react'
+import { AlertCircle, Info, Minus, Plus, Trash2, UserCheck, X } from 'lucide-react'
 import {
   api,
   type Arcata,
@@ -14,6 +14,7 @@ import {
   type LavorazioneApi,
   type PazienteApi,
   type SchedaClienteApi,
+  type VoceApi,
 } from '../../api/desktop'
 import { useAvviso } from '../../components/avvisi'
 import { Dialogo } from '../../components/dialogo'
@@ -26,6 +27,8 @@ import { attivitaCambiate } from '../attivita/elenchi'
 import { CampiModulo, useCampi, valoriCambiati } from '../campi'
 import { ErroreGenerale, smista, type Errori } from '../errori'
 import { nomeCompleto, piuGiorniLavorativi, useElenchi } from './elenchi'
+import { centesimi, proposta, testoPrezzo, type Proposta } from './listino'
+import { SceltaTipologia } from './SceltaTipologia'
 
 interface VoceBozza {
   chiave: number
@@ -35,28 +38,21 @@ interface VoceBozza {
   arcata: Arcata
   materiale: string
   colore: string
-  /** Come l'ha scritto l'utente, es. "180,00". */
+  /** Come l'ha scritto l'utente, es. "180,00". Vale solo se il prezzo non segue il listino. */
   prezzo: string
+  /** Vero: scritto a mano. Falso: segue il listino. Null: voce già salvata, dipende da com'era. */
+  manuale: boolean | null
+  /** La voce com'era salvata: se il prezzo era quello di listino, continua a seguirlo. */
+  salvata: VoceApi | null
   quantita: number | null
   note: string
 }
 
 let chiavi = 0
 const voceVuota = (): VoceBozza => ({
-  chiave: ++chiavi, id: null, tipologiaId: '', elementi: [], arcata: 'superiore', materiale: '', colore: '', prezzo: '', quantita: null, note: '',
+  chiave: ++chiavi, id: null, tipologiaId: '', elementi: [], arcata: 'superiore', materiale: '', colore: '', prezzo: '', manuale: false, salvata: null,
+  quantita: null, note: '',
 })
-
-/** "180", "180,5", "1.250,00", "180.50" → centesimi; null se non è un importo. */
-export function centesimi(s: string): number | null {
-  let t = s.trim().replace(/[\s€]/g, '')
-  if (!t) return 0
-  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.')
-  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '')
-  if (!/^\d+(\.\d{1,2})?$/.test(t)) return null
-  return Math.round(Number(t) * 100)
-}
-
-const testoPrezzo = (c: number | null) => (c ? (c / 100).toFixed(2).replace('.', ',') : '')
 
 const CAMPI: Record<string, string> = {
   CLIENTE: 'cliente', PRESCRITTORE: 'dentista', PAZIENTE: 'paziente', NOME: 'paziente', COGNOME: 'paziente', SESSO: 'paziente',
@@ -107,7 +103,8 @@ export function DialogoLavorazione({
     lavorazione
       ? lavorazione.voci.map((v) => ({
           chiave: ++chiavi, id: v.id, tipologiaId: v.tipologiaId, elementi: v.elementi, arcata: v.arcata ?? 'superiore',
-          materiale: v.materiale, colore: v.colore, prezzo: testoPrezzo(v.prezzoCent), quantita: v.quantita, note: v.note,
+          materiale: v.materiale, colore: v.colore, prezzo: testoPrezzo(v.prezzoCent), manuale: null, salvata: v,
+          quantita: v.quantita, note: v.note,
         }))
       : [voceVuota()],
   )
@@ -168,6 +165,14 @@ export function DialogoLavorazione({
   const prioritaEffettiva = prioritaId || e.priorita.find((p) => p.predefinita)?.id || ''
   const tipologia = (id: string) => e.tipologie.find((t) => t.id === id)
   const perElementi = (id: string) => tipologia(id)?.perElementi ?? true
+  const prezzi = cliente ? scheda!.prezzi : []
+  const listino = (v: VoceBozza) => (vedePrezzi ? proposta(e, prezzi, { ...v, quantita: tipologia(v.tipologiaId)?.aPezzi ? v.quantita : null }) : null)
+  /** Il prezzo segue il listino finché non lo si scrive a mano. */
+  const automatico = (v: VoceBozza) => {
+    if (!listino(v) || v.manuale) return false
+    return v.manuale === false || (!!v.salvata && proposta(e, prezzi, v.salvata)?.totale === v.salvata.prezzoCent)
+  }
+  const prezzoDi = (v: VoceBozza) => (automatico(v) ? testoPrezzo(listino(v)!.totale) : v.prezzo)
   const elencoClienti = clienti.filter((c) => !c.archiviato || c.id === clienteId)
 
   const locali: Errori = {
@@ -175,13 +180,13 @@ export function DialogoLavorazione({
     consegna: !consegnaIl ? 'Indica la data di consegna.' : consegnaIl < ricevutaIl ? 'La consegna non può precedere la ricezione.' : undefined,
     voci: voci.some((v) => !v.tipologiaId)
       ? 'Scegli la tipologia di ogni voce.'
-      : vedePrezzi && voci.some((v) => centesimi(v.prezzo) === null)
+      : vedePrezzi && voci.some((v) => centesimi(prezzoDi(v)) === null)
         ? 'Controlla i prezzi: scrivi solo l’importo, es. 180,00.'
         : undefined,
     eta: eta && Number(eta) > 120 ? 'Età non valida.' : undefined,
   }
   const errore = (k: string) => errori[k] ?? (tentato ? locali[k] : undefined)
-  const totale = voci.reduce((t, v) => t + (centesimi(v.prezzo) ?? 0), 0)
+  const totale = voci.reduce((t, v) => t + (centesimi(prezzoDi(v)) ?? 0), 0)
 
   const tocca = (k: string) => setErrori((x) => (x[k] ? { ...x, [k]: undefined } : x))
   const aggiornaVoce = (chiave: number, m: Partial<VoceBozza>) => {
@@ -233,15 +238,16 @@ export function DialogoLavorazione({
       note: conNote ? note : '',
       voci: voci.map((v) => {
         const elementi = perElementi(v.tipologiaId)
+        const aPezzi = !!tipologia(v.tipologiaId)?.aPezzi
         return {
           id: v.id,
           tipologiaId: v.tipologiaId,
           elementi: elementi ? v.elementi : [],
-          arcata: elementi ? null : v.arcata,
+          arcata: elementi || aPezzi ? null : v.arcata,
           materiale: v.materiale,
           colore: v.colore.trim(),
           quantita: v.quantita,
-          prezzoCent: vedePrezzi ? centesimi(v.prezzo) : null,
+          prezzoCent: vedePrezzi ? centesimi(prezzoDi(v)) : null,
           note: v.note,
         }
       }),
@@ -430,20 +436,13 @@ export function DialogoLavorazione({
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <Campo etichetta="Tipologia" obbligatorio className="col-span-2">
-                      <Selezione
-                        value={v.tipologiaId}
-                        onChange={(x) => aggiornaVoce(v.chiave, { tipologiaId: x.target.value, quantita: null })}
-                        className={cx(tentato && !v.tipologiaId && 'border-danger')}
-                      >
-                        <option value="">Scegli…</option>
-                        {e.categorie.map((c) => (
-                          <optgroup key={c.id} label={c.nome}>
-                            {e.tipologie
-                              .filter((x) => x.categoriaId === c.id && (x.attiva || x.id === v.tipologiaId))
-                              .map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
-                          </optgroup>
-                        ))}
-                      </Selezione>
+                      <SceltaTipologia
+                        e={e}
+                        valore={v.tipologiaId}
+                        onCambia={(id) => id !== v.tipologiaId && aggiornaVoce(v.chiave, { tipologiaId: id, quantita: null, manuale: false })}
+                        prezzi={vedePrezzi ? prezzi : undefined}
+                        errore={tentato && !v.tipologiaId}
+                      />
                     </Campo>
                     {t?.perElementi ? (
                       <div className="col-span-2">
@@ -453,6 +452,10 @@ export function DialogoLavorazione({
                         <SchemaArcata selezionati={v.elementi} onCambia={(el) => aggiornaVoce(v.chiave, { elementi: el })} />
                         <p className="mt-1.5 text-[0.78rem] text-fg-3">Maiusc + clic per selezionare più elementi consecutivi (ponti).</p>
                       </div>
+                    ) : t?.aPezzi ? (
+                      <Campo etichetta="Quantità" className="col-span-2">
+                        <Quantita valore={v.quantita ?? 1} onCambia={(q) => aggiornaVoce(v.chiave, { quantita: q })} />
+                      </Campo>
                     ) : t ? (
                       <Campo etichetta="Arcata" className="col-span-2">
                         <Segmenti
@@ -474,18 +477,22 @@ export function DialogoLavorazione({
                       <CampoTesto list="colori-lavorazione" value={v.colore} maxLength={20} placeholder="es. A2" onChange={(x) => aggiornaVoce(v.chiave, { colore: x.target.value })} />
                     </Campo>
                     {vedePrezzi && (
-                      <Campo etichetta="Prezzo (€)">
+                      <Campo
+                        etichetta="Prezzo (€)"
+                        className="col-span-2"
+                        aiuto={<NotaListino p={listino(v)} automatico={automatico(v)} onUsa={() => aggiornaVoce(v.chiave, { manuale: false })} />}
+                      >
                         <CampoTesto
                           inputMode="decimal"
-                          value={v.prezzo}
+                          value={prezzoDi(v)}
                           placeholder="0,00"
-                          onChange={(x) => aggiornaVoce(v.chiave, { prezzo: x.target.value })}
+                          onChange={(x) => aggiornaVoce(v.chiave, { prezzo: x.target.value, manuale: true })}
                           onBlur={() => {
                             const c = centesimi(v.prezzo)
-                            if (c !== null) aggiornaVoce(v.chiave, { prezzo: testoPrezzo(c) })
+                            if (!automatico(v) && c !== null) aggiornaVoce(v.chiave, { prezzo: testoPrezzo(c) })
                           }}
-                          aria-invalid={tentato && centesimi(v.prezzo) === null}
-                          className="tabular"
+                          aria-invalid={tentato && centesimi(prezzoDi(v)) === null}
+                          className="tabular w-40"
                         />
                       </Campo>
                     )}
@@ -584,5 +591,36 @@ export function DialogoLavorazione({
         </div>
       </form>
     </Dialogo>
+  )
+}
+
+/** Da dove viene il prezzo: "Dal listino: 150,00 € × 3"; se è scritto a mano, si può tornare al listino. */
+function NotaListino({ p, automatico, onUsa }: { p: Proposta | null; automatico: boolean; onUsa: () => void }) {
+  if (!p) return null
+  const conto = `${prezzo(p.unitario)}${p.volte > 1 ? ` × ${p.volte}` : ''}`
+  if (automatico) return <>{p.concordato ? 'Prezzo concordato con il cliente' : 'Dal listino'}: <span className="tabular">{conto}</span></>
+  return (
+    <>
+      {p.concordato ? 'Concordato' : 'Listino'}: <span className="tabular">{conto}</span> ·{' '}
+      <button type="button" onClick={onUsa} className="font-medium text-accent-soft-fg underline-offset-2 hover:underline">usa questo</button>
+    </>
+  )
+}
+
+function Quantita({ id, valore, onCambia }: { id?: string; valore: number; onCambia: (n: number) => void }) {
+  const imposta = (n: number) => onCambia(Math.max(1, Math.min(99, n)))
+  return (
+    <div className="flex items-center gap-1.5">
+      <PulsanteIcona etichetta="Uno in meno" variante="secondario" disabled={valore <= 1} onClick={() => imposta(valore - 1)}><Minus /></PulsanteIcona>
+      <CampoTesto
+        id={id}
+        inputMode="numeric"
+        value={valore}
+        onChange={(x) => imposta(Number(x.target.value.replace(/\D/g, '').slice(-2)) || 1)}
+        onFocus={(x) => x.target.select()}
+        className="tabular w-16 text-center"
+      />
+      <PulsanteIcona etichetta="Uno in più" variante="secondario" disabled={valore >= 99} onClick={() => imposta(valore + 1)}><Plus /></PulsanteIcona>
+    </div>
   )
 }

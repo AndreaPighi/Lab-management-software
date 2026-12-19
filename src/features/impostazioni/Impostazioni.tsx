@@ -64,7 +64,7 @@ const SEZIONI: { id: string; nome: string; icona: ReactNode; gruppo: string }[] 
   { id: 'profili', nome: 'Profili', icona: <Users />, gruppo: 'Generale' },
   { id: 'aspetto', nome: 'Aspetto', icona: <Palette />, gruppo: 'Generale' },
   { id: 'stati', nome: 'Stati e priorità', icona: <ClipboardList />, gruppo: 'Lavorazioni' },
-  { id: 'tipologie', nome: 'Tipologie e materiali', icona: <Tags />, gruppo: 'Lavorazioni' },
+  { id: 'tipologie', nome: 'Tipologie e listino', icona: <Tags />, gruppo: 'Lavorazioni' },
   { id: 'elenchi', nome: 'Altri elenchi', icona: <ListChecks />, gruppo: 'Lavorazioni' },
   { id: 'campi', nome: 'Campi personalizzati', icona: <SlidersHorizontal />, gruppo: 'Lavorazioni' },
   { id: 'agenda', nome: 'Agenda e orari', icona: <CalendarClock />, gruppo: 'Organizzazione' },

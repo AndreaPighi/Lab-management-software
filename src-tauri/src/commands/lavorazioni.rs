@@ -58,8 +58,12 @@ pub struct SchedaLavorazione {
 
 #[tauri::command]
 pub async fn elenchi_lavorazioni(stato: State<'_, Stato>) -> Risultato<Elenchi> {
-    stato.sessione()?;
-    stato.con_db(elenchi::elenchi)
+    let s = stato.sessione()?;
+    let mut e = stato.con_db(elenchi::elenchi)?;
+    if !vede_prezzi(&s) {
+        e.tipologie.iter_mut().for_each(|t| t.prezzo_cent = None);
+    }
+    Ok(e)
 }
 
 #[tauri::command]

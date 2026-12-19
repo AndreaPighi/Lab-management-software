@@ -2,7 +2,7 @@
 //! materiale ricevuto, motivi di rifacimento, laboratori esterni (docs §3.1 "Impostazioni", §15).
 //! Gli elenchi si leggono tutti insieme: sono piccoli e servono a quasi ogni schermata delle lavorazioni.
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
 
 use super::accesso::Sessione;
@@ -88,9 +88,30 @@ pub struct Tipologia {
     pub id: String,
     pub categoria_id: String,
     pub nome: String,
-    /// Vero: si scelgono gli elementi dentali; falso: si indica l'arcata.
+    /// Vero: si scelgono gli elementi dentali; falso: si indica l'arcata, oppure quanti pezzi.
     pub per_elementi: bool,
+    /// Si indica solo la quantità (attacchi, saldature…).
+    pub a_pezzi: bool,
     pub attiva: bool,
+    /// Prezzo di listino per elemento, arcata o pezzo; assente se non c'è o se chi guarda non vede i prezzi.
+    pub prezzo_cent: Option<i64>,
+    /// In quante voci è stata usata: le più usate si propongono per prime.
+    pub usi: i64,
+}
+
+const COLONNE_TIPOLOGIA: &str = "t.id, t.category_id, t.name, t.per_tooth, t.by_piece, t.active, t.price_cents";
+
+fn tipologia_da_riga(r: &Row, usi: i64) -> rusqlite::Result<Tipologia> {
+    Ok(Tipologia {
+        id: r.get(0)?,
+        categoria_id: r.get(1)?,
+        nome: r.get(2)?,
+        per_elementi: r.get(3)?,
+        a_pezzi: r.get(4)?,
+        attiva: r.get(5)?,
+        prezzo_cent: r.get(6)?,
+        usi,
+    })
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -170,12 +191,13 @@ pub fn elenchi(conn: &Connection) -> Risultato<Elenchi> {
         .collect::<rusqlite::Result<Vec<_>>>()?;
 
     // Anche le tipologie disattivate: servono per mostrare i lavori vecchi. L'interfaccia propone solo le attive.
-    let mut st = conn.prepare(
-        "SELECT t.id, t.category_id, t.name, t.per_tooth, t.active FROM job_types t JOIN job_categories c ON c.id = t.category_id
-         ORDER BY c.sort_order, t.sort_order, t.name",
-    )?;
+    let mut st = conn.prepare(&format!(
+        "SELECT {COLONNE_TIPOLOGIA}, coalesce(u.n, 0) FROM job_types t JOIN job_categories c ON c.id = t.category_id
+         LEFT JOIN (SELECT job_type_id, count(*) AS n FROM job_items GROUP BY job_type_id) u ON u.job_type_id = t.id
+         ORDER BY c.sort_order, t.sort_order, t.name"
+    ))?;
     let tipologie = st
-        .query_map([], |r| Ok(Tipologia { id: r.get(0)?, categoria_id: r.get(1)?, nome: r.get(2)?, per_elementi: r.get(3)?, attiva: r.get(4)? }))?
+        .query_map([], |r| tipologia_da_riga(r, r.get(7)?))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
 
     let nomi = |elenco: &str| -> Risultato<Vec<String>> { Ok(valori(conn, elenco)?.into_iter().map(|(n, _)| n).collect()) };
@@ -233,9 +255,7 @@ pub fn esiste_priorita(conn: &Connection, id: &str) -> Risultato<bool> {
 }
 
 pub fn tipologia(conn: &Connection, id: &str) -> Risultato<Tipologia> {
-    conn.query_row("SELECT id, category_id, name, per_tooth, active FROM job_types WHERE id = ?1", [id], |r| {
-        Ok(Tipologia { id: r.get(0)?, categoria_id: r.get(1)?, nome: r.get(2)?, per_elementi: r.get(3)?, attiva: r.get(4)? })
-    })
+    conn.query_row(&format!("SELECT {COLONNE_TIPOLOGIA} FROM job_types t WHERE t.id = ?1"), [id], |r| tipologia_da_riga(r, 0))
     .optional()?
     .ok_or_else(|| Errore::dominio("TIPOLOGIA", "Scegli la tipologia di ogni voce."))
 }

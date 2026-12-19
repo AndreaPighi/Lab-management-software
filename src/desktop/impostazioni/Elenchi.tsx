@@ -3,7 +3,7 @@
  * altri elenchi delle lavorazioni, tipi di impegno e di attività.
  * Una voce usata non si elimina: si disattiva, e i lavori già registrati restano come sono.
  */
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Info, Loader2, Pencil, Plus } from 'lucide-react'
 import { api, messaggioErrore, type ConfigurazioneApi, type DatiVoceElenco, type Elenco, type LaboratorioEsternoApi, type VoceElencoApi } from '../../api/desktop'
 import type { Fase, Tono } from '../../api/types'
@@ -12,10 +12,12 @@ import { Dialogo } from '../../components/dialogo'
 import { punto } from '../../components/toni'
 import { AreaTesto, Campo, CampoTesto, Interruttore, Pulsante, PulsanteIcona, Puntino, Scheda, Segmenti, Selezione, Suggerimento, Vuoto } from '../../components/ui'
 import { cx, plurale } from '../../lib/format'
+import { usePermesso } from '../../lib/sessione'
 import { ricaricaElenchiAgenda } from '../attivita/elenchi'
 import { PulsanteConferma } from '../clienti/dialoghi'
 import { ErroreGenerale } from '../errori'
 import { ricaricaElenchi, useElenchi } from '../lavorazioni/elenchi'
+import { centesimi, testoImporto, unita } from '../lavorazioni/listino'
 import { useRisorsa } from '../useRisorsa'
 
 export const TONI: { tono: Tono; nome: string }[] = [
@@ -92,6 +94,7 @@ function ElencoVoci({
   voci,
   uso,
   dettaglio,
+  aDestra,
   onModifica,
   onNuova,
   onRiordinato,
@@ -104,6 +107,8 @@ function ElencoVoci({
   /** Testo dell'uso, es. "3 lavorazioni"; vuoto se non serve. */
   uso?: (n: number) => string
   dettaglio?: (v: VoceElencoApi) => ReactNode
+  /** Per le tipologie, il prezzo di listino. */
+  aDestra?: (v: VoceElencoApi) => ReactNode
   onModifica: (v: VoceElencoApi) => void
   onNuova?: () => void
   onRiordinato: () => void
@@ -157,6 +162,7 @@ function ElencoVoci({
                 </PulsanteIcona>
               </span>
             )}
+            {aDestra?.(v)}
             <PulsanteIcona etichetta={`Modifica: ${v.nome}`} className="size-7 shrink-0" onClick={() => onModifica(v)}>
               <Pencil />
             </PulsanteIcona>
@@ -164,6 +170,59 @@ function ElencoVoci({
         ))}
       </ul>
     </Scheda>
+  )
+}
+
+/** Il prezzo di listino si scrive direttamente sulla riga: si salva con Invio o passando a un'altra casella. */
+function PrezzoInRiga({ voce, onSalvato }: { voce: VoceElencoApi; onSalvato: () => void }) {
+  const avviso = useAvviso()
+  const salvato = voce.prezzoCent === null ? '' : testoImporto(voce.prezzoCent)
+  /** Null: la casella mostra il prezzo salvato. */
+  const [testo, setTesto] = useState<string | null>(null)
+  // Arrivato l'elenco aggiornato, la casella torna a mostrare il prezzo salvato.
+  useEffect(() => setTesto(null), [voce.prezzoCent])
+
+  const salva = async () => {
+    if (testo === null || testo.trim() === salvato) return setTesto(null)
+    const c = testo.trim() ? centesimi(testo) : null
+    if (testo.trim() && c === null) {
+      avviso({ tipo: 'errore', testo: 'Scrivi solo l’importo, es. 150,00.' })
+      return setTesto(null)
+    }
+    if (c === voce.prezzoCent) return setTesto(null)
+    try {
+      await api.salvaVoceElenco('tipologie', voce.id, { nome: voce.nome, prezzoCent: c })
+      onSalvato()
+    } catch (e) {
+      avviso({ tipo: 'errore', testo: messaggioErrore(e) })
+      setTesto(null)
+    }
+  }
+
+  return (
+    <label className="flex shrink-0 items-center gap-1 text-[0.86rem] text-fg-3">
+      <input
+        data-prezzo
+        inputMode="decimal"
+        value={testo ?? salvato}
+        placeholder="—"
+        aria-label={`Prezzo di listino: ${voce.nome}`}
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => setTesto(e.target.value)}
+        onBlur={() => void salva()}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') setTesto(null)
+          if (e.key !== 'Enter') return
+          // Invio passa al prezzo dopo, così si compila tutto il listino di seguito.
+          const caselle = [...document.querySelectorAll<HTMLInputElement>('input[data-prezzo]')]
+          const dopo = caselle[caselle.indexOf(e.currentTarget) + 1]
+          if (dopo) dopo.focus()
+          else e.currentTarget.blur()
+        }}
+        className="tabular h-8 w-24 rounded-md border border-line bg-transparent px-2 text-right text-[0.93rem] text-fg placeholder:text-fg-3 hover:border-line-strong focus:border-accent focus:bg-surface focus:ring-2 focus:ring-[var(--ring)] focus:outline-none"
+      />
+      €
+    </label>
   )
 }
 
@@ -184,16 +243,19 @@ function DialogoVoce({
 }) {
   const avviso = useAvviso()
   const { elenco, voce } = apertura
-  const [dati, setDati] = useState<Required<Omit<DatiVoceElenco, 'tono' | 'fase' | 'categoriaId'>> & Pick<DatiVoceElenco, 'tono' | 'fase' | 'categoriaId'>>({
+  const [dati, setDati] = useState<Required<Omit<DatiVoceElenco, 'tono' | 'fase' | 'categoriaId' | 'prezzoCent'>> & Pick<DatiVoceElenco, 'tono' | 'fase' | 'categoriaId'>>({
     nome: voce?.nome ?? '',
     tono: voce?.tono ?? (CON_TONO.includes(elenco) ? 'slate' : undefined),
     attiva: voce?.attiva ?? true,
     fase: voce?.fase ?? (elenco === 'stati' ? 'in_corso' : undefined),
     categoriaId: voce?.categoriaId ?? apertura.categoriaId ?? configurazione.categorie.find((c) => c.attiva)?.id,
     perElementi: voce?.perElementi ?? true,
+    aPezzi: voce?.aPezzi ?? false,
     daRestituire: voce?.daRestituire ?? false,
     predefinita: voce?.predefinita ?? false,
   })
+  const vedePrezzi = usePermesso('prezzi')
+  const [prezzo, setPrezzo] = useState(voce?.prezzoCent == null ? '' : testoImporto(voce.prezzoCent))
   const [errore, setErrore] = useState('')
   const [invio, setInvio] = useState(false)
   const cambia = <K extends keyof typeof dati>(k: K, v: (typeof dati)[K]) => {
@@ -205,9 +267,11 @@ function DialogoVoce({
 
   const salva = async (e: FormEvent) => {
     e.preventDefault()
+    const prezzoCent = prezzo.trim() ? centesimi(prezzo) : null
+    if (prezzo.trim() && prezzoCent === null) return setErrore('Controlla il prezzo: scrivi solo l’importo, es. 150,00.')
     setInvio(true)
     try {
-      await api.salvaVoceElenco(elenco, voce?.id ?? null, dati)
+      await api.salvaVoceElenco(elenco, voce?.id ?? null, elenco === 'tipologie' && vedePrezzi ? { ...dati, prezzoCent } : dati)
       avviso({ tipo: 'successo', testo: voce ? 'Modifica salvata' : `Voce aggiunta: ${dati.nome.trim()}` })
       onSalvato()
       onChiudi()
@@ -281,17 +345,38 @@ function DialogoVoce({
             </Campo>
             <Campo
               etichetta="Come si indica"
-              aiuto={usata ? 'Già usata in alcune lavorazioni: per cambiarlo crea una tipologia nuova.' : 'Elementi: si scelgono i denti (corone, ponti…). Arcata: superiore, inferiore o entrambe (protesi mobili, bite…).'}
+              aiuto={usata ? 'Già usata in alcune lavorazioni: per cambiarlo crea una tipologia nuova.' : 'Elementi: si scelgono i denti (corone, ponti…). Arcata: superiore, inferiore o entrambe (protesi mobili, bite…). Quantità: solo un numero (attacchi, saldature…).'}
             >
               <div className={cx(usata && 'pointer-events-none opacity-60')}>
                 <Segmenti
                   nome="Come si indica"
-                  valore={dati.perElementi ? 'elementi' : 'arcata'}
-                  onCambia={(v) => cambia('perElementi', v === 'elementi')}
-                  opzioni={[{ valore: 'elementi', etichetta: 'Elementi dentali' }, { valore: 'arcata', etichetta: 'Arcata' }]}
+                  valore={dati.perElementi ? 'elementi' : dati.aPezzi ? 'pezzi' : 'arcata'}
+                  onCambia={(v) => {
+                    cambia('perElementi', v === 'elementi')
+                    cambia('aPezzi', v === 'pezzi')
+                  }}
+                  opzioni={[
+                    { valore: 'elementi', etichetta: 'Elementi dentali' },
+                    { valore: 'arcata', etichetta: 'Arcata' },
+                    { valore: 'pezzi', etichetta: 'Quantità' },
+                  ]}
                 />
               </div>
             </Campo>
+            {vedePrezzi && (
+              <Campo etichetta={`Prezzo di listino ${unita(dati)} (€)`} aiuto="Si propone da solo quando si registra un lavoro.">
+                <CampoTesto
+                  inputMode="decimal"
+                  value={prezzo}
+                  placeholder="Nessuno"
+                  onChange={(e) => {
+                    setPrezzo(e.target.value)
+                    setErrore('')
+                  }}
+                  className="tabular w-40"
+                />
+              </Campo>
+            )}
           </>
         )}
 
@@ -409,13 +494,18 @@ export function StatiDesktop() {
 
 export function TipologieDesktop() {
   const r = useConfigurazione()
+  const vedePrezzi = usePermesso('prezzi')
   const [apri, setApri] = useState<Apertura | null>(null)
   const c = r.dati
   return (
     <>
       <Intestazione
-        titolo="Tipologie e materiali"
-        testo="Le voci proposte quando si registra una lavorazione. Rinominare o eliminare un materiale o un colore non cambia i lavori già registrati."
+        titolo="Tipologie e listino"
+        testo={
+          vedePrezzi
+            ? 'I lavori che fa il laboratorio, con il loro prezzo: quando si registra una lavorazione il prezzo si compila da solo. Per cambiarlo scrivi sulla riga. I lavori già registrati non cambiano mai.'
+            : 'Le voci proposte quando si registra una lavorazione. I lavori già registrati non cambiano mai.'
+        }
       />
       {!c ? (
         <Caricamento errore={r.errore} />
@@ -444,7 +534,8 @@ export function TipologieDesktop() {
               }
               voci={c.tipologie.filter((t) => t.categoriaId === cat.id)}
               uso={(n) => plurale(n, 'voce', 'voci')}
-              dettaglio={(v) => <span className="shrink-0 text-[0.82rem] text-fg-3">{v.perElementi ? 'elementi' : 'arcata'}</span>}
+              dettaglio={(v) => <span className="shrink-0 text-[0.82rem] text-fg-3">{unita({ perElementi: !!v.perElementi, aPezzi: !!v.aPezzi })}</span>}
+              aDestra={vedePrezzi ? (v) => <PrezzoInRiga voce={v} onSalvato={() => aggiornaTutto(r.ricarica)} /> : undefined}
               onModifica={(v) => setApri({ elenco: 'tipologie', voce: v })}
               onNuova={() => setApri({ elenco: 'tipologie', voce: null, categoriaId: cat.id })}
               onRiordinato={() => aggiornaTutto(r.ricarica)}

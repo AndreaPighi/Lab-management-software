@@ -34,6 +34,7 @@ import { RigaLavorazione } from '../lavorazioni/componenti'
 import { eAperta, useElenchi } from '../lavorazioni/elenchi'
 import { useRisorsa } from '../useRisorsa'
 import { CampiScheda } from '../campi'
+import { PrezziConcordati } from './PrezziConcordati'
 import {
   DialogoCliente,
   DialogoComunicazione,
@@ -60,6 +61,7 @@ export function SchedaClienteDesktop() {
   const naviga = useNavigate()
   const avviso = useAvviso()
   const puoEliminare = usePermesso('eliminazioni')
+  const vedePrezzi = usePermesso('prezzi')
   const { dati, errore, ricarica } = useRisorsa(() => api.schedaCliente(id), [id])
   const lavori = useRisorsa(() => api.lavorazioni({ clienteId: id }), [id])
   const [linguetta, setLinguetta] = useState<Linguetta>('panoramica')
@@ -239,6 +241,7 @@ export function SchedaClienteDesktop() {
           <Scheda titolo="Condizioni commerciali" azioni={<Pulsante taglia="sm" variante="fantasma" icona={<Pencil />} onClick={() => setFinestra({ tipo: 'modifica' })}>Modifica</Pulsante>}>
             <p className="whitespace-pre-line text-fg-2">{c.condizioni || 'Nessuna condizione indicata.'}</p>
           </Scheda>
+          {vedePrezzi && <PrezziConcordati clienteId={c.id} prezzi={dati.prezzi} onCambiati={ricarica} />}
           <Scheda titolo="Note" azioni={<Pulsante taglia="sm" variante="fantasma" icona={<Pencil />} onClick={() => setFinestra({ tipo: 'modifica' })}>Modifica</Pulsante>}>
             <p className="whitespace-pre-line text-fg-2">{c.note || 'Nessuna nota.'}</p>
           </Scheda>

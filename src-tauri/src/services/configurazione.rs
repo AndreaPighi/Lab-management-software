@@ -9,10 +9,11 @@
 //!   cambiarli o eliminarli non altera i lavori registrati.
 
 use rusqlite::{Connection, OptionalExtension, params};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use super::accesso::{Permesso, Sessione, richiedi};
 use super::elenchi::Fase;
+use super::listino;
 use super::registro::registra;
 use super::testo;
 use super::{adesso_utc, nuovo_id};
@@ -84,6 +85,9 @@ pub struct VoceElenco {
     pub fase: Option<Fase>,
     pub categoria_id: Option<String>,
     pub per_elementi: Option<bool>,
+    pub a_pezzi: Option<bool>,
+    /// Prezzo di listino di una tipologia; assente se non c'è o se chi guarda non vede i prezzi.
+    pub prezzo_cent: Option<i64>,
     pub da_restituire: Option<bool>,
     pub predefinita: Option<bool>,
     /// Per i tipi di attività del giro: "ritiro" o "tappa".
@@ -117,8 +121,17 @@ pub struct DatiVoce {
     pub fase: Option<Fase>,
     pub categoria_id: Option<String>,
     pub per_elementi: Option<bool>,
+    pub a_pezzi: Option<bool>,
+    /// Non indicato: il prezzo di listino resta com'è. `null`: si toglie.
+    #[serde(deserialize_with = "indicato")]
+    pub prezzo_cent: Option<Option<i64>>,
     pub da_restituire: Option<bool>,
     pub predefinita: Option<bool>,
+}
+
+/// Distingue un valore mandato vuoto (`null`) da uno non mandato.
+fn indicato<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Option<i64>>, D::Error> {
+    Option::deserialize(d).map(Some)
 }
 
 fn voce_vuota(id: String, nome: String, attiva: bool, usata: i64) -> VoceElenco {
@@ -130,6 +143,8 @@ fn voce_vuota(id: String, nome: String, attiva: bool, usata: i64) -> VoceElenco 
         fase: None,
         categoria_id: None,
         per_elementi: None,
+        a_pezzi: None,
+        prezzo_cent: None,
         da_restituire: None,
         predefinita: None,
         tappa: None,
@@ -174,7 +189,8 @@ pub fn configurazione(conn: &Connection) -> Risultato<Configurazione> {
         .collect::<rusqlite::Result<Vec<_>>>()?;
 
     let mut st = conn.prepare(
-        "SELECT t.id, t.name, t.active, t.category_id, t.per_tooth, (SELECT count(*) FROM job_items i WHERE i.job_type_id = t.id)
+        "SELECT t.id, t.name, t.active, t.category_id, t.per_tooth, (SELECT count(*) FROM job_items i WHERE i.job_type_id = t.id),
+                t.by_piece, t.price_cents
          FROM job_types t JOIN job_categories c ON c.id = t.category_id ORDER BY c.sort_order, t.sort_order, t.name",
     )?;
     let tipologie = st
@@ -182,6 +198,8 @@ pub fn configurazione(conn: &Connection) -> Risultato<Configurazione> {
             Ok(VoceElenco {
                 categoria_id: Some(r.get(3)?),
                 per_elementi: Some(r.get(4)?),
+                a_pezzi: Some(r.get(6)?),
+                prezzo_cent: r.get(7)?,
                 ..voce_vuota(r.get(0)?, r.get(1)?, r.get(2)?, r.get(5)?)
             })
         })?
@@ -364,14 +382,20 @@ pub fn salva_voce(conn: &Connection, elenco: Elenco, id: Option<&str>, dati: &Da
         }
     }
     let per_elementi = dati.per_elementi.or(prima.as_ref().and_then(|p| p.per_elementi)).unwrap_or(true);
+    let a_pezzi = !per_elementi && dati.a_pezzi.or(prima.as_ref().and_then(|p| p.a_pezzi)).unwrap_or(false);
     if let (Elenco::Tipologie, Some(p)) = (elenco, &prima) {
-        if p.usata > 0 && p.per_elementi != Some(per_elementi) {
+        if p.usata > 0 && (p.per_elementi, p.a_pezzi) != (Some(per_elementi), Some(a_pezzi)) {
             return Err(Errore::dominio(
                 "TIPOLOGIA_USATA",
-                "Questa tipologia è già usata: non si può cambiare il modo di indicarla (elementi o arcata). Creane una nuova.",
+                "Questa tipologia è già usata: non si può cambiare il modo di indicarla (elementi, arcata o quantità). Creane una nuova.",
             ));
         }
     }
+    // Chi non vede i prezzi può rinominare una tipologia, ma il suo prezzo resta quello che era.
+    let prezzo = match dati.prezzo_cent {
+        Some(p) if Permesso::Prezzi.concesso(&autore.permessi) => p.map(listino::controlla_prezzo).transpose()?,
+        _ => prima.as_ref().and_then(|p| p.prezzo_cent),
+    };
     if elenco == Elenco::Priorita && prima.is_none() {
         return Err(Errore::dominio("PRIORITA", "Le priorità sono tre: si possono rinominare, non aggiungere."));
     }
@@ -409,8 +433,8 @@ pub fn salva_voce(conn: &Connection, elenco: Elenco, id: Option<&str>, dati: &Da
                     tx.execute("UPDATE job_categories SET name = ?2, tone = ?3, active = ?4 WHERE id = ?1", params![id, nome, tono, attiva])?
                 }
                 Elenco::Tipologie => tx.execute(
-                    "UPDATE job_types SET name = ?2, category_id = ?3, per_tooth = ?4, active = ?5 WHERE id = ?1",
-                    params![id, nome, categoria, per_elementi, attiva],
+                    "UPDATE job_types SET name = ?2, category_id = ?3, per_tooth = ?4, active = ?5, by_piece = ?6, price_cents = ?7 WHERE id = ?1",
+                    params![id, nome, categoria, per_elementi, attiva, a_pezzi, prezzo],
                 )?,
                 _ => {
                     let da_restituire = dati.da_restituire.or(prima.as_ref().and_then(|p| p.da_restituire)).unwrap_or(false);
@@ -446,8 +470,9 @@ pub fn salva_voce(conn: &Connection, elenco: Elenco, id: Option<&str>, dati: &Da
                     params![id, nome, tono, ordine, attiva],
                 )?,
                 Elenco::Tipologie => tx.execute(
-                    "INSERT INTO job_types (id, category_id, name, per_tooth, sort_order, active) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                    params![id, categoria, nome, per_elementi, ordine, attiva],
+                    "INSERT INTO job_types (id, category_id, name, per_tooth, sort_order, active, by_piece, price_cents)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                    params![id, categoria, nome, per_elementi, ordine, attiva, a_pezzi, prezzo],
                 )?,
                 Elenco::Priorita => unreachable!("controllato sopra"),
                 _ => tx.execute(
@@ -600,6 +625,35 @@ mod test {
             .unwrap();
         // Ora "Rifinitura" è l'unico stato attivo del gruppo "In corso".
         assert_eq!(elimina_voce(&conn, Elenco::Stati, &rifinitura.id, &titolare).unwrap_err().codice(), "ULTIMO_STATO");
+    }
+
+    #[test]
+    fn prezzo_di_listino() {
+        let conn = in_memoria();
+        let (titolare, segretario) = sessioni(&conn);
+        let letta = |testo: &str| serde_json::from_str::<DatiVoce>(testo).unwrap().prezzo_cent;
+        assert_eq!(letta(r#"{"nome":"x"}"#), None);
+        assert_eq!(letta(r#"{"nome":"x","prezzoCent":null}"#), Some(None));
+        assert_eq!(letta(r#"{"nome":"x","prezzoCent":15000}"#), Some(Some(15000)));
+
+        let con = |prezzo: Option<Option<i64>>| DatiVoce { prezzo_cent: prezzo, ..dati("Corona") };
+        let salva = |d: &DatiVoce, s: &Sessione| salva_voce(&conn, Elenco::Tipologie, Some("tp-corona"), d, s);
+        assert_eq!(salva(&con(Some(Some(15000))), &titolare).unwrap().prezzo_cent, Some(15000));
+        // Senza indicarlo resta; con null si toglie; fuori misura si rifiuta.
+        assert_eq!(salva(&con(None), &titolare).unwrap().prezzo_cent, Some(15000));
+        assert_eq!(salva(&con(Some(Some(-1))), &titolare).unwrap_err().codice(), "PREZZO");
+        let mut senza_prezzi = segretario.clone();
+        senza_prezzi.permessi.impostazioni = true;
+        senza_prezzi.permessi.prezzi = false;
+        assert_eq!(salva(&con(Some(Some(1))), &senza_prezzi).unwrap().prezzo_cent, Some(15000));
+        assert_eq!(salva(&con(Some(None)), &titolare).unwrap().prezzo_cent, None);
+
+        // Una tipologia a pezzi non ha né elementi né arcata.
+        let nuova = DatiVoce { categoria_id: Some("cat-mobile".into()), per_elementi: Some(false), a_pezzi: Some(true), ..dati("Saldatura") };
+        let v = salva_voce(&conn, Elenco::Tipologie, None, &nuova, &titolare).unwrap();
+        assert_eq!((v.per_elementi, v.a_pezzi), (Some(false), Some(true)));
+        let v = salva_voce(&conn, Elenco::Tipologie, Some(&v.id), &DatiVoce { per_elementi: Some(true), ..dati("Saldatura") }, &titolare).unwrap();
+        assert_eq!((v.per_elementi, v.a_pezzi), (Some(true), Some(false)));
     }
 
     #[test]

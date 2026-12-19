@@ -11,6 +11,7 @@ use crate::services::clienti::{
     self, Cliente, ClienteInElenco, ClienteSimile, Comunicazione, Contatto, DatiCliente, DatiComunicazione, DatiContatto,
 };
 use crate::services::copie::{self, TipoCopia};
+use crate::services::listino::{self, PrezzoCliente};
 use crate::services::pazienti::{self, DatiPaziente, Paziente};
 use crate::stato::Stato;
 
@@ -24,6 +25,8 @@ pub struct SchedaCliente {
     comunicazioni: Vec<Comunicazione>,
     /// Attività, ritiri e tappe del cliente (da fare e completate di recente).
     attivita: Vec<Attivita>,
+    /// Prezzi concordati con il cliente, diversi dal listino; vuoto per chi non vede i prezzi.
+    prezzi: Vec<PrezzoCliente>,
 }
 
 #[tauri::command]
@@ -34,9 +37,10 @@ pub async fn clienti(stato: State<'_, Stato>) -> Risultato<Vec<ClienteInElenco>>
 
 #[tauri::command]
 pub async fn scheda_cliente(stato: State<'_, Stato>, id: String) -> Risultato<SchedaCliente> {
-    stato.sessione()?;
+    let s = stato.sessione()?;
     stato.con_db(|conn| {
         Ok(SchedaCliente {
+            prezzi: if Permesso::Prezzi.concesso(&s.permessi) { listino::prezzi_cliente(conn, &id)? } else { Vec::new() },
             cliente: clienti::cliente(conn, &id)?,
             contatti: clienti::contatti(conn, &id)?,
             pazienti: pazienti::pazienti(conn, &id)?,
@@ -62,6 +66,18 @@ pub async fn etichette(stato: State<'_, Stato>) -> Risultato<Vec<String>> {
 pub async fn salva_cliente(stato: State<'_, Stato>, id: Option<String>, dati: DatiCliente) -> Risultato<Cliente> {
     let s = stato.sessione()?;
     stato.con_db(|conn| clienti::salva(conn, id.as_deref(), &dati, &s))
+}
+
+/// Prezzo concordato con un cliente per una tipologia; senza prezzo, torna a valere il listino.
+#[tauri::command]
+pub async fn salva_prezzo_cliente(
+    stato: State<'_, Stato>,
+    cliente_id: String,
+    tipologia_id: String,
+    prezzo_cent: Option<i64>,
+) -> Risultato<Vec<PrezzoCliente>> {
+    let s = stato.sessione()?;
+    stato.con_db(|conn| listino::salva_prezzo_cliente(conn, &cliente_id, &tipologia_id, prezzo_cent, &s))
 }
 
 #[tauri::command]

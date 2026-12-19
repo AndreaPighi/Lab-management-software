@@ -294,13 +294,21 @@ pub async fn riordina_campi(stato: State<'_, Stato>, ids: Vec<String>) -> Risult
 pub async fn configurazione_elenchi(stato: State<'_, Stato>) -> Risultato<Configurazione> {
     let s = stato.sessione()?;
     accesso::richiedi(&s, Permesso::Impostazioni)?;
-    stato.con_db(configurazione::configurazione)
+    let mut c = stato.con_db(configurazione::configurazione)?;
+    if !Permesso::Prezzi.concesso(&s.permessi) {
+        c.tipologie.iter_mut().for_each(|t| t.prezzo_cent = None);
+    }
+    Ok(c)
 }
 
 #[tauri::command]
 pub async fn salva_voce_elenco(stato: State<'_, Stato>, elenco: Elenco, id: Option<String>, dati: DatiVoce) -> Risultato<VoceElenco> {
     let s = stato.sessione()?;
-    stato.con_db(|conn| configurazione::salva_voce(conn, elenco, id.as_deref(), &dati, &s))
+    let mut v = stato.con_db(|conn| configurazione::salva_voce(conn, elenco, id.as_deref(), &dati, &s))?;
+    if !Permesso::Prezzi.concesso(&s.permessi) {
+        v.prezzo_cent = None;
+    }
+    Ok(v)
 }
 
 #[tauri::command]

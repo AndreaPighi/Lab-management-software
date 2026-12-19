@@ -16,6 +16,7 @@ const MIGRAZIONI: &[&str] = &[
     include_str!("../migrations/0004_allegati.sql"),
     include_str!("../migrations/0005_agenda.sql"),
     include_str!("../migrations/0006_campi.sql"),
+    include_str!("../migrations/0007_listino.sql"),
 ];
 
 pub const VERSIONE_SCHEMA: i64 = MIGRAZIONI.len() as i64;

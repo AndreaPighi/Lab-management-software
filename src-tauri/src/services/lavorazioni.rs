@@ -4,7 +4,7 @@
 //! - Ogni cambio di stato finisce nello storico, con chi e quando.
 //! - Passando a "Consegnata" si registra l'istante della consegna; "Sospesa" chiede motivo e data per sollecitare;
 //!   "Presso laboratorio esterno" chiede il laboratorio e il rientro previsto.
-//! - Chi non ha il permesso "prezzi" non riceve i prezzi e, modificando, non li cambia.
+//! - Chi non ha il permesso "prezzi" non riceve i prezzi e non li cambia: li mette il programma, dal listino.
 
 use std::collections::{HashMap, HashSet};
 
@@ -17,6 +17,7 @@ use super::attivita;
 use super::campi::{self, Entita};
 use super::clienti::{self, TipoCliente, nome_contatto};
 use super::elenchi::{self, Fase};
+use super::listino;
 use super::pazienti::{self, DatiPaziente};
 use super::registro::registra;
 use super::testo;
@@ -24,8 +25,6 @@ use super::{adesso_utc, nuovo_id};
 use crate::errore::{Errore, Risultato};
 
 pub(crate) const FORMATO_DATA: &str = "%Y-%m-%d";
-/// Un milione di euro, in centesimi: oltre è certamente un errore di battitura.
-const PREZZO_MASSIMO: i64 = 100_000_000;
 const VOCI_MASSIME: usize = 30;
 
 /* ------------------------------------------------------------------ Tipi */
@@ -617,7 +616,7 @@ struct VoceControllata {
     materiale: String,
     colore: String,
     quantita: i64,
-    /// None: prezzo non modificato (chi non vede i prezzi).
+    /// None: prezzo non modificato (chi non vede i prezzi, su un prezzo che non è di listino).
     prezzo_cent: Option<i64>,
     note: String,
 }
@@ -629,20 +628,12 @@ fn controlla_voce(conn: &Connection, v: &DatiVoce, vede_prezzi: bool) -> Risulta
         let quantita = if elementi.is_empty() { v.quantita.unwrap_or(1) } else { elementi.len() as i64 };
         (elementi, None, quantita)
     } else {
-        (Vec::new(), v.arcata, v.quantita.unwrap_or(1))
+        (Vec::new(), v.arcata.filter(|_| !tipologia.a_pezzi), v.quantita.unwrap_or(1))
     };
     if !(1..=99).contains(&quantita) {
         return Err(Errore::dominio("QUANTITA", "La quantità va da 1 a 99."));
     }
-    let prezzo_cent = if vede_prezzi {
-        let p = v.prezzo_cent.unwrap_or(0);
-        if !(0..=PREZZO_MASSIMO).contains(&p) {
-            return Err(Errore::dominio("PREZZO", "Prezzo non valido."));
-        }
-        Some(p)
-    } else {
-        None
-    };
+    let prezzo_cent = if vede_prezzi { Some(listino::controlla_prezzo(v.prezzo_cent.unwrap_or(0))?) } else { None };
     Ok(VoceControllata {
         tipologia_id: tipologia.id,
         elementi,
@@ -653,6 +644,26 @@ fn controlla_voce(conn: &Connection, v: &DatiVoce, vede_prezzi: bool) -> Risulta
         prezzo_cent,
         note: testo::riga(&v.note, 200, "NOTE_VOCE", "Note della voce")?,
     })
+}
+
+/// Il prezzo di una voce salvata da chi non vede i prezzi. Se è nuova, quello di listino (o concordato col cliente).
+/// Se c'era già, si ricalcola solo quando era di listino: un prezzo deciso a mano non si tocca (None).
+fn prezzo_automatico(conn: &Connection, cliente: &str, id: Option<&str>, v: &VoceControllata) -> Risultato<Option<i64>> {
+    let nuovo = listino::prezzo(conn, cliente, &v.tipologia_id)?.map(|p| p * listino::volte(v.quantita, v.arcata));
+    let Some(id) = id else { return Ok(nuovo) };
+    let prima = conn
+        .query_row(
+            "SELECT j.client_id, i.job_type_id, i.quantity, i.arch, i.price_cents FROM job_items i JOIN jobs j ON j.id = i.job_id WHERE i.id = ?1",
+            [id],
+            |r| {
+                let arcata = r.get::<_, Option<String>>(3)?.as_deref().and_then(Arcata::da_db);
+                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, listino::volte(r.get(2)?, arcata), r.get::<_, i64>(4)?))
+            },
+        )
+        .optional()?;
+    let Some((cliente, tipologia, volte, prezzo)) = prima else { return Ok(nuovo) };
+    let di_listino = listino::prezzo(conn, &cliente, &tipologia)?.is_some_and(|p| p * volte == prezzo);
+    Ok(if di_listino { Some(nuovo.unwrap_or(0)) } else { None })
 }
 
 /// Scrive una lavorazione nuova (id assente) o modificata, dentro una transazione già aperta.
@@ -699,11 +710,16 @@ fn scrivi(conn: &Connection, id: Option<&str>, d: &DatiLavorazione, autore: &Ses
     if d.voci.len() > VOCI_MASSIME {
         return Err(Errore::dominio("VOCI", format!("Al massimo {VOCI_MASSIME} voci per lavorazione.")));
     }
-    let voci = d
+    let mut voci = d
         .voci
         .iter()
         .map(|v| Ok((v.id.clone(), controlla_voce(conn, v, vede_prezzi)?)))
         .collect::<Risultato<Vec<_>>>()?;
+    if !vede_prezzi {
+        for (id, v) in &mut voci {
+            v.prezzo_cent = prezzo_automatico(conn, &cliente.id, id.as_deref(), v)?;
+        }
+    }
 
     let mut materiale: Vec<(Option<String>, String, bool)> = Vec::new();
     for m in &d.materiale {
@@ -966,7 +982,9 @@ pub fn crea_rifacimento(
         tx.execute("UPDATE clients SET archived_at = ?2 WHERE id = ?1", params![o.cliente_id, archiviato])?;
     }
     tx.execute("UPDATE jobs SET remake_of_id = ?2, remake_reason = ?3 WHERE id = ?1", params![nuovo, id, motivo])?;
-    if !gratuito {
+    if gratuito {
+        tx.execute("UPDATE job_items SET price_cents = 0 WHERE job_id = ?1", [&nuovo])?;
+    } else {
         tx.execute(
             "UPDATE job_items SET price_cents = coalesce(
                 (SELECT o.price_cents FROM job_items o WHERE o.job_id = ?2 AND o.sort_order = job_items.sort_order), 0)
