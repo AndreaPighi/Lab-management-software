@@ -89,6 +89,16 @@ export const azioniDesktop = {
     ricomincia()
   },
 
+  /** Rilegge profili e assistenza dopo una modifica ai profili, senza toccare chi sta lavorando. */
+  async aggiornaProfili() {
+    try {
+      const avvio = await api.statoAvvio()
+      if (stato.avvio) aggiorna({ avvio: { ...stato.avvio, profili: avvio.profili, assistenza: avvio.assistenza } })
+    } catch {
+      // Restano i dati di prima: al prossimo avvio si rileggono comunque.
+    }
+  },
+
   aggiornaUtente(utente: Profilo) {
     if (stato.sessione?.utente.id === utente.id) aggiorna({ sessione: { ...stato.sessione, utente } })
   },

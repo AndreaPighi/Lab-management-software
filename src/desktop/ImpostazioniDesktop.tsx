@@ -257,6 +257,7 @@ export function ProfiliDesktop() {
           onChiudi={() => setModifica(null)}
           onSalvato={(p) => {
             azioniDesktop.aggiornaUtente(p)
+            void azioniDesktop.aggiornaProfili()
             carica()
           }}
         />
