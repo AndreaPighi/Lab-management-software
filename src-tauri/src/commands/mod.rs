@@ -18,6 +18,7 @@ use tauri::ipc::{InvokeBody, Request};
 use crate::errore::{Errore, Risultato};
 use crate::services::accesso::{self, DatiProfilo, Permesso, PermessiRuoli, Profilo, Ruolo, Sessione};
 use crate::services::aggiornamenti::{self, NuovaVersione};
+use crate::services::controllo;
 use crate::services::copie::{self, Contenuto, Copia, EsameCopia, TipoCopia};
 use crate::services::campi::{self, Campo, DatiCampo};
 use crate::services::privacy::{self, Privacy};
@@ -371,6 +372,41 @@ pub async fn crea_copia(stato: State<'_, Stato>) -> Risultato<Copia> {
 pub async fn apri_cartella(stato: State<'_, Stato>, quale: String) -> Risultato<()> {
     stato.sessione()?;
     let cartella = if quale == "copie" { stato.cartella_copie() } else { stato.cartella() };
+    std::fs::create_dir_all(&cartella)?;
+    std::process::Command::new("explorer").arg(&cartella).spawn()?;
+    Ok(())
+}
+
+/* ------------------------------------------------------------------ Pannello di controllo */
+
+/// Lo stato del programma per l'assistenza: dati, copie, allegati, uso ed errori.
+#[tauri::command]
+pub async fn pannello_controllo(stato: State<'_, Stato>) -> Risultato<controllo::Pannello> {
+    accesso::richiedi(&stato.sessione()?, Permesso::Sistema)?;
+    let (dati, copie, allegati, log) = (stato.cartella(), stato.cartella_copie(), stato.cartella_allegati(), stato.cartella_log());
+    let cartelle = controllo::Cartelle { dati: &dati, copie: &copie, allegati: &allegati, log: &log };
+    stato.con_db(|conn| controllo::pannello(conn, &cartelle, crate::stato::DATABASE, chrono::Utc::now()))
+}
+
+/// Il registro delle operazioni, dalla più recente; `profilo` per vedere solo quelle di una persona.
+#[tauri::command]
+pub async fn registro_operazioni(stato: State<'_, Stato>, quante: u32, salta: u32, profilo: Option<String>) -> Risultato<Vec<controllo::VoceRegistro>> {
+    accesso::richiedi(&stato.sessione()?, Permesso::Sistema)?;
+    stato.con_db(|conn| {
+        let profilo = match profilo.as_deref() {
+            Some(id) if controllo::profilo_esiste(conn, id)? => Some(id),
+            Some(_) => return Ok(Vec::new()),
+            None => None,
+        };
+        controllo::registro(conn, quante.min(200), salta, profilo)
+    })
+}
+
+/// Apre la cartella del registro tecnico (gli errori del programma) in Esplora file.
+#[tauri::command]
+pub async fn apri_cartella_log(stato: State<'_, Stato>) -> Risultato<()> {
+    accesso::richiedi(&stato.sessione()?, Permesso::Sistema)?;
+    let cartella = stato.cartella_log();
     std::fs::create_dir_all(&cartella)?;
     std::process::Command::new("explorer").arg(&cartella).spawn()?;
     Ok(())

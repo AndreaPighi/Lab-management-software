@@ -16,7 +16,7 @@ use crate::services::accesso::Sessione;
 use crate::services::registro::registra;
 use crate::services::{accesso, allegati, copie, dimostrazione, impostazioni, privacy};
 
-const DATABASE: &str = "gestionale.db";
+pub const DATABASE: &str = "gestionale.db";
 
 /// Perché i dati non si sono aperti, e se da lì si può ripristinare una copia.
 #[derive(Debug, Clone)]
@@ -87,6 +87,11 @@ impl Stato {
 
     pub fn cartella_copie(&self) -> PathBuf {
         self.cartella().join("backup")
+    }
+
+    /// Il registro tecnico sta sempre con i dati veri, anche nella modalità dimostrativa.
+    pub fn cartella_log(&self) -> PathBuf {
+        self.cartella_vera.join("log")
     }
 
     pub fn cartella_allegati(&self) -> PathBuf {

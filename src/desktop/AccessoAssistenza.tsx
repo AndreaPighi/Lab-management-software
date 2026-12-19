@@ -4,7 +4,8 @@
  * Mentre l'assistenza è dentro, una barra in alto lo dice, e ogni modifica va nel registro con il suo nome.
  */
 import { useEffect, useState, type FormEvent } from 'react'
-import { Wrench } from 'lucide-react'
+import { Gauge, Wrench } from 'lucide-react'
+import { Link } from 'react-router'
 import { api, ErroreApi, messaggioErrore } from '../api/desktop'
 import { azioniDesktop, leggiDesktop, useDesktop } from '../api/sessione-desktop'
 import { Dialogo } from '../components/dialogo'
@@ -84,6 +85,10 @@ export function BarraAssistenza() {
       <span>
         <strong className="font-semibold text-white">Accesso assistenza · {utente.nome}</strong> · ogni modifica resta nel registro con questo nome
       </span>
+      <Link to="/impostazioni/controllo" className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold text-white underline underline-offset-2 hover:no-underline">
+        <Gauge className="size-3.5" aria-hidden="true" />
+        Pannello di controllo
+      </Link>
       <button
         type="button"
         className="rounded-md px-2 py-0.5 font-semibold text-white underline underline-offset-2 hover:no-underline"

@@ -8,6 +8,7 @@ pub mod attivita;
 pub mod campi;
 pub mod clienti;
 pub mod configurazione;
+pub mod controllo;
 pub mod copie;
 pub mod cruscotto;
 pub mod dimostrazione;

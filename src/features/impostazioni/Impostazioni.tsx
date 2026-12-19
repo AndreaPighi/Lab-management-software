@@ -28,6 +28,7 @@ import {
   Printer,
   Timer,
   ListChecks,
+  Gauge,
 } from 'lucide-react'
 import { categorie, coloriVita, laboratorio, materiali, motiviRifacimento, NOMI_RUOLO, priorita, stati, tipiAttivita, tipiImpegno, tipologie, utenti, vociMaterialeRicevuto } from '../../api/mock/dati-demo'
 import type { Fase, Permessi, Ruolo } from '../../api/types'
@@ -40,6 +41,7 @@ import { CalendarioDesktop } from '../../desktop/impostazioni/Calendario'
 import { CampiDesktop } from '../../desktop/impostazioni/Campi'
 import { CopieDesktop } from '../../desktop/impostazioni/Copie'
 import { ProgrammaDesktop } from '../../desktop/impostazioni/Programma'
+import { PannelloControllo } from '../../desktop/impostazioni/Pannello'
 import { PrivacyDesktop } from '../../desktop/impostazioni/Privacy'
 import { AltriElenchiDesktop, StatiDesktop, TipologieDesktop } from '../../desktop/impostazioni/Elenchi'
 import { Logo } from '../../components/marchio'
@@ -74,6 +76,7 @@ const SEZIONI: { id: string; nome: string; icona: ReactNode; gruppo: string }[] 
   { id: 'privacy', nome: 'Privacy', icona: <Shield />, gruppo: 'Dati e sicurezza' },
   { id: 'dati', nome: 'Posizione dei dati', icona: <Database />, gruppo: 'Dati e sicurezza' },
   { id: 'programma', nome: 'Programma', icona: <AppWindow />, gruppo: 'Dati e sicurezza' },
+  { id: 'controllo', nome: 'Pannello di controllo', icona: <Gauge />, gruppo: 'Assistenza' },
 ]
 
 /**
@@ -94,15 +97,16 @@ const PERMESSO_SEZIONE: Record<string, 'impostazioni' | 'sistema' | null> = {
   privacy: 'sistema',
   dati: 'sistema',
   programma: 'sistema',
+  controllo: 'sistema',
 }
 
 /** Nel programma desktop, le sezioni già collegate ai dati veri. Le altre arrivano con i moduli successivi. */
-const SEZIONI_DESKTOP = ['laboratorio', 'profili', 'aspetto', 'stati', 'tipologie', 'elenchi', 'campi', 'agenda', 'backup', 'privacy', 'dati', 'programma']
+const SEZIONI_DESKTOP = ['laboratorio', 'profili', 'aspetto', 'stati', 'tipologie', 'elenchi', 'campi', 'agenda', 'backup', 'privacy', 'dati', 'programma', 'controllo']
 
 export function Impostazioni() {
   const completo = usePermesso('impostazioni')
   const sistema = usePermesso('sistema')
-  const disponibili = DESKTOP ? SEZIONI.filter((x) => SEZIONI_DESKTOP.includes(x.id)) : SEZIONI.filter((x) => !['elenchi', 'programma'].includes(x.id))
+  const disponibili = DESKTOP ? SEZIONI.filter((x) => SEZIONI_DESKTOP.includes(x.id)) : SEZIONI.filter((x) => !['elenchi', 'programma', 'controllo'].includes(x.id))
   const visibili = disponibili.filter((x) => {
     const serve = PERMESSO_SEZIONE[x.id]
     return !serve || (serve === 'sistema' ? sistema : completo)
@@ -158,6 +162,7 @@ export function Impostazioni() {
             {sezione === 'backup' && <CopieDesktop />}
             {sezione === 'dati' && <DatiDesktop />}
             {sezione === 'programma' && <ProgrammaDesktop />}
+            {sezione === 'controllo' && <PannelloControllo />}
           </>
         ) : (
           <>
@@ -171,7 +176,7 @@ export function Impostazioni() {
             {sezione === 'dati' && <SezioneDati />}
           </>
         )}
-        {!DESKTOP && ['campi', 'dashboard'].includes(sezione) && <SezioneInArrivo nome={SEZIONI.find((x) => x.id === sezione)!.nome} />}
+        {!DESKTOP && ['campi', 'dashboard', 'controllo'].includes(sezione) && <SezioneInArrivo nome={SEZIONI.find((x) => x.id === sezione)!.nome} />}
       </div>
     </div>
   )

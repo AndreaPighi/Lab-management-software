@@ -152,6 +152,40 @@ export interface DatiVoceElenco {
 
 export type TipoCopia = 'automatica' | 'manuale' | 'sicurezza'
 
+/** Pannello di controllo dell'assistenza (docs §9.3). Le date sono in ora locale, es. 2026-12-19T09:12:00. */
+export interface Pannello {
+  dati: { versioneSchema: number; dimensione: number; integro: boolean; problemi: string[]; riferimentiRotti: number }
+  copie: { numero: number; spazio: number; ultima: Copia | null }
+  allegati: { file: number; spazio: number }
+  uso: {
+    clienti: number
+    pazienti: number
+    lavorazioni: number
+    lavorazioniAperte: number
+    ultimiAccessi: { nome: string; quando: string }[]
+    tentativiErrati: number
+  }
+  errori: RigaErrore[]
+  erroriRecenti: number
+}
+
+export interface RigaErrore {
+  quando: string | null
+  livello: 'ERROR' | 'WARN'
+  testo: string
+}
+
+export interface VoceRegistro {
+  id: string
+  quando: string
+  chi: string | null
+  assistenza: boolean
+  azione: string
+  entita: string | null
+  riferimento: string | null
+  dettagli: string | null
+}
+
 export interface Copia {
   nomeFile: string
   tipo: TipoCopia
@@ -940,6 +974,10 @@ export const api = {
   importaCopia: async (file: File) => chiama<Copia>('importa_copia', new Uint8Array(await file.arrayBuffer())),
   ripristinaCopia: (nomeFile: string) => chiama<void>('ripristina_copia', { nomeFile }),
   apriCartella: (quale: 'dati' | 'copie') => chiama<void>('apri_cartella', { quale }),
+  pannelloControllo: () => chiama<Pannello>('pannello_controllo'),
+  registroOperazioni: (quante: number, salta: number, profilo: Id | null) =>
+    chiama<VoceRegistro[]>('registro_operazioni', { quante, salta, profilo }),
+  apriCartellaLog: () => chiama<void>('apri_cartella_log'),
 
   clienti: () => chiama<ClienteInElenco[]>('clienti'),
   schedaCliente: (id: Id) => chiama<SchedaClienteApi>('scheda_cliente', { id }),

@@ -248,6 +248,11 @@ Le funzionalità sono divise in tre gruppi: **Versione 1** (la prima versione da
 - Profili utente.
 - Le parti che toccano il funzionamento del programma (profili e permessi, stati e priorità, campi personalizzati, privacy, ripristino delle copie, aggiornamenti, modalità dimostrativa) richiedono il permesso «Sistema» (§9.3). Senza, il titolare vede solo le parti del lavoro di tutti i giorni: dati del laboratorio, aspetto, tipologie e listino, altri elenchi, agenda e orari, copie di sicurezza.
 - In fondo all'elenco delle Impostazioni si vedono la versione del programma e il nome dell'assistenza tecnica, se c'è.
+- **Pannello di controllo** (permesso Sistema, gruppo «Assistenza»; si apre anche dalla barra dell'assistenza). Si guarda soltanto, non si cambia niente:
+  - in alto quattro riquadri: dati integri (controllo rapido di SQLite e dei collegamenti), ultima copia di sicurezza, errori del programma negli ultimi 30 giorni, allegati;
+  - uso del programma: ultimo accesso di ogni profilo, lavorazioni aperte, clienti e pazienti, PIN o password sbagliati negli ultimi 30 giorni, versione e cartella dei dati;
+  - errori e avvisi letti dal registro tecnico (`log\gestionale.log`), con il pulsante per aprirne la cartella;
+  - registro delle operazioni: chi ha fatto cosa e quando, filtrabile per persona, 50 righe alla volta. Di un cliente privato si scrive solo «Privato»; dei pazienti mai il nome.
 - Backup e ripristino; posizione dei dati con il pulsante "Apri cartella dati".
 - Privacy: anonimizzazione facoltativa dei pazienti nei lavori vecchi (vedi §9.2).
 
@@ -719,6 +724,7 @@ Tutti i profili possono gestire lavorazioni, agenda, giro, attività e clienti.
 - finché non esiste un profilo di assistenza, il permesso Sistema ce l'ha il titolare; quando esiste, passa all'assistenza e il titolare tiene tutto il resto;
 - mentre è dentro, in alto compare la barra «Accesso assistenza · nome · ogni modifica resta nel registro con questo nome», con il pulsante Esci; `Ctrl + L` e Esci tornano al profilo di prima;
 - ogni modifica finisce nel registro delle operazioni con il suo nome, come per gli altri profili;
+- ha un **pannello di controllo** con lo stato del programma, gli errori e il registro delle operazioni (§3.1, Impostazioni);
 - nelle Impostazioni di Christian si legge sempre «Assistenza tecnica: nome»;
 - il permesso Sistema è controllato anche dal motore del programma, non solo nascosto nelle schermate.
 
