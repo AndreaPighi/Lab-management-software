@@ -17,6 +17,7 @@ const MIGRAZIONI: &[&str] = &[
     include_str!("../migrations/0005_agenda.sql"),
     include_str!("../migrations/0006_campi.sql"),
     include_str!("../migrations/0007_listino.sql"),
+    include_str!("../migrations/0008_assistenza.sql"),
 ];
 
 pub const VERSIONE_SCHEMA: i64 = MIGRAZIONI.len() as i64;
@@ -63,17 +64,30 @@ pub fn controlla_compatibile(conn: &Connection) -> Risultato<i64> {
 
 /// Porta il database all'ultima versione. Ogni script gira in una transazione:
 /// se qualcosa va storto, il database resta com'era.
+///
+/// Durante gli script i riferimenti tra tabelle non si controllano riga per riga, così uno script può
+/// ricostruire una tabella (come fa SQLite per cambiare un vincolo); si ricontrollano tutti prima di
+/// confermare, e un solo riferimento rotto annulla l'aggiornamento.
 pub fn migra(conn: &mut Connection) -> Risultato<()> {
     let attuale = controlla_compatibile(conn)?;
-    for (i, sql) in MIGRAZIONI.iter().enumerate().skip(attuale as usize) {
-        let numero = i as i64 + 1;
-        let tx = conn.transaction()?;
-        tx.execute_batch(sql)?;
-        tx.pragma_update(None, "user_version", numero)?;
-        tx.commit()?;
-        log::info!("database aggiornato alla versione {numero}");
-    }
-    Ok(())
+    conn.pragma_update(None, "foreign_keys", "OFF")?;
+    let esito = (|| -> Risultato<()> {
+        for (i, sql) in MIGRAZIONI.iter().enumerate().skip(attuale as usize) {
+            let numero = i as i64 + 1;
+            let tx = conn.transaction()?;
+            tx.execute_batch(sql)?;
+            let rotti: i64 = tx.query_row("SELECT count(*) FROM pragma_foreign_key_check", [], |r| r.get(0))?;
+            if rotti > 0 {
+                return Err(Errore::Interno(format!("migrazione {numero}: {rotti} riferimenti non validi")));
+            }
+            tx.pragma_update(None, "user_version", numero)?;
+            tx.commit()?;
+            log::info!("database aggiornato alla versione {numero}");
+        }
+        Ok(())
+    })();
+    conn.pragma_update(None, "foreign_keys", "ON")?;
+    esito
 }
 
 #[cfg(test)]
@@ -117,6 +131,37 @@ mod test {
             let valore: String = conn.query_row("SELECT value FROM settings WHERE key = 'laboratorio'", [], |r| r.get(0)).unwrap();
             assert!(valore.contains("Prova"), "dati persi partendo dalla versione {partenza}");
         }
+    }
+
+    /// La versione 8 ricostruisce la tabella dei profili: profili, PIN e chi ha fatto cosa restano com'erano.
+    #[test]
+    fn profili_conservati_passando_alla_versione_8() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        conn.pragma_update(None, "foreign_keys", "ON").unwrap();
+        registra_funzioni(&conn).unwrap();
+        for (i, sql) in MIGRAZIONI.iter().take(7).enumerate() {
+            let tx = conn.transaction().unwrap();
+            tx.execute_batch(sql).unwrap();
+            tx.pragma_update(None, "user_version", i as i64 + 1).unwrap();
+            tx.commit().unwrap();
+        }
+        conn.execute_batch(
+            "INSERT INTO users (id, display_name, role, pin_hash, created_at, updated_at) VALUES ('u1', 'Christian', 'owner', '$argon2id$x', 'x', 'x');
+             INSERT INTO settings (key, value, updated_at, updated_by) VALUES ('prova', '1', 'x', 'u1');
+             INSERT INTO clients (id, kind, name, search_name, created_at, updated_at, created_by) VALUES ('c1', 'studio', 'Studio Rossi', 'studio rossi', 'x', 'x', 'u1');",
+        )
+        .unwrap();
+        migra(&mut conn).unwrap();
+        let (nome, impronta, con_pin): (String, String, bool) =
+            conn.query_row("SELECT display_name, pin_hash, pin_required FROM users WHERE id = 'u1'", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
+        assert_eq!((nome.as_str(), impronta.as_str(), con_pin), ("Christian", "$argon2id$x", true));
+        let rotti: i64 = conn.query_row("SELECT count(*) FROM pragma_foreign_key_check", [], |r| r.get(0)).unwrap();
+        assert_eq!(rotti, 0);
+        // I riferimenti al profilo valgono ancora, e si controllano di nuovo.
+        let attivi: bool = conn.query_row("PRAGMA foreign_keys", [], |r| r.get(0)).unwrap();
+        assert!(attivi);
+        assert!(conn.execute("INSERT INTO settings (key, value, updated_at, updated_by) VALUES ('x', '1', 'x', 'nessuno')", []).is_err());
+        assert!(conn.execute("DELETE FROM users WHERE id = 'u1'", []).is_err(), "il profilo è ancora citato dai dati");
     }
 
     #[test]

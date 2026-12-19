@@ -62,7 +62,10 @@ export interface StatoAvvio {
   sessione: Sessione | null
   cartellaDati: string
   laboratorio: Laboratorio | null
+  /** Profili da scegliere all'accesso: l'assistenza non c'è. */
   profili: Profilo[]
+  /** Chi fa l'assistenza tecnica, se c'è: compare nelle Impostazioni. */
+  assistenza: string | null
   preferenze: Preferenze | null
   calendario: Calendario | null
 }
@@ -188,9 +191,11 @@ export interface DatiProfilo {
   tono: string
   persona: boolean
   attivo: boolean
+  senzaPin: boolean
 }
 
-export type PermessiRuoli = Record<Ruolo, Permessi>
+/** I permessi che si possono vedere e cambiare: titolare (fissi) e segreteria. */
+export type PermessiRuoli = Record<'titolare' | 'segreteria', Permessi>
 
 /* ------------------------------------------------------------------ Clienti */
 
@@ -894,6 +899,7 @@ export const api = {
     chiama<Sessione>('configura_primo_avvio', { dati }),
 
   accedi: (profiloId: Id, pin: string) => chiama<Sessione>('accedi', { profiloId, pin }),
+  accediAssistenza: (password: string) => chiama<Sessione>('accedi_assistenza', { password }),
   esci: () => chiama<void>('esci'),
   /** null: si sta già usando l'ultima versione. */
   controllaAggiornamenti: () => chiama<NuovaVersione | null>('controlla_aggiornamenti'),

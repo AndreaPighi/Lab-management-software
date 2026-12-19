@@ -699,7 +699,7 @@ pub(crate) mod test {
     use chrono::Utc;
 
     pub fn sessioni(conn: &Connection) -> (Sessione, Sessione) {
-        let d = |nome: &str, ruolo| DatiProfilo { nome: nome.into(), qualifica: String::new(), ruolo, tono: "teal".into(), persona: true, attivo: true };
+        let d = |nome: &str, ruolo| DatiProfilo { nome: nome.into(), qualifica: String::new(), ruolo, tono: "teal".into(), persona: true, attivo: true, senza_pin: false };
         let t = accesso::crea_profilo(conn, &d("Christian", Ruolo::Titolare), "1234", None).unwrap();
         let s = accesso::crea_profilo(conn, &d("Segretario", Ruolo::Segreteria), "5678", None).unwrap();
         (accesso::accedi(conn, &t.id, "1234", Utc::now()).unwrap(), accesso::accedi(conn, &s.id, "5678", Utc::now()).unwrap())

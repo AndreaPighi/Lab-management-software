@@ -49,7 +49,7 @@ export interface Priorita {
 }
 
 /** Ruoli dei profili: ognuno ha i suoi permessi (modificabili dal titolare). */
-export type Ruolo = 'titolare' | 'segreteria'
+export type Ruolo = 'titolare' | 'segreteria' | 'assistenza'
 
 export interface Permessi {
   /** Vedere prezzi, totali e valori in euro. */
@@ -60,6 +60,8 @@ export interface Permessi {
   impostazioni: boolean
   /** Eliminare definitivamente lavorazioni, clienti e documenti. */
   eliminazioni: boolean
+  /** Profili, stati, campi, privacy, ripristino e aggiornamenti: dell'assistenza, o del titolare se non c'è. */
+  sistema: boolean
 }
 
 /** Profilo che usa il programma, come lo vede l'interfaccia (mai il PIN). */
@@ -74,6 +76,8 @@ export interface Profilo {
   persona: boolean
   /** Falso per i profili disattivati dal titolare (non compaiono all'accesso). */
   attivo?: boolean
+  /** Si entra senza PIN (mai per l'assistenza). */
+  senzaPin?: boolean
 }
 
 /** Profilo del prototipo: il PIN è in chiaro solo qui, per la prova. Nel programma vero è salvato cifrato. */

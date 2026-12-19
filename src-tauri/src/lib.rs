@@ -134,6 +134,7 @@ pub fn run() {
             commands::stato_avvio,
             commands::configura_primo_avvio,
             commands::accedi,
+            commands::accedi_assistenza,
             commands::esci,
             commands::profili,
             commands::crea_profilo,

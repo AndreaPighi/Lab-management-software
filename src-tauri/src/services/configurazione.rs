@@ -38,6 +38,12 @@ pub enum Elenco {
 }
 
 impl Elenco {
+    /// Stati e priorità reggono tutto il programma: li cambia chi gestisce il sistema.
+    /// Tipologie, listino e gli altri elenchi sono il lavoro di tutti i giorni del laboratorio.
+    fn permesso(self) -> Permesso {
+        if matches!(self, Elenco::Stati | Elenco::Priorita) { Permesso::Sistema } else { Permesso::Impostazioni }
+    }
+
     fn tabella(self) -> &'static str {
         match self {
             Elenco::Stati => "job_statuses",
@@ -331,7 +337,7 @@ fn prossimo_ordine(conn: &Connection, elenco: Elenco, categoria: Option<&str>) -
 
 /// Crea (id assente) o modifica una voce. Restituisce la voce salvata.
 pub fn salva_voce(conn: &Connection, elenco: Elenco, id: Option<&str>, dati: &DatiVoce, autore: &Sessione) -> Risultato<VoceElenco> {
-    richiedi(autore, Permesso::Impostazioni)?;
+    richiedi(autore, elenco.permesso())?;
     let nome = testo::riga(&dati.nome, elenco.lunghezza(), "NOME", "Nome")?;
     if nome.is_empty() {
         return Err(Errore::dominio("NOME", "Scrivi il nome."));
@@ -491,7 +497,7 @@ pub fn salva_voce(conn: &Connection, elenco: Elenco, id: Option<&str>, dati: &Da
 
 /// Elimina una voce mai usata. Le voci usate si disattivano.
 pub fn elimina_voce(conn: &Connection, elenco: Elenco, id: &str, autore: &Sessione) -> Risultato<()> {
-    richiedi(autore, Permesso::Impostazioni)?;
+    richiedi(autore, elenco.permesso())?;
     let v = voce(conn, elenco, id)?;
     match elenco {
         Elenco::Priorita => return Err(Errore::dominio("PRIORITA", "Le priorità si possono rinominare, non eliminare.")),
@@ -528,7 +534,7 @@ pub fn elimina_voce(conn: &Connection, elenco: Elenco, id: &str, autore: &Sessio
 
 /// Nuovo ordine di un elenco (o delle tipologie di una categoria): gli id nell'ordine voluto.
 pub fn riordina(conn: &Connection, elenco: Elenco, ids: &[String], autore: &Sessione) -> Risultato<()> {
-    richiedi(autore, Permesso::Impostazioni)?;
+    richiedi(autore, elenco.permesso())?;
     if elenco == Elenco::Priorita {
         return Err(Errore::dominio("PRIORITA", "Le priorità hanno un ordine fisso."));
     }

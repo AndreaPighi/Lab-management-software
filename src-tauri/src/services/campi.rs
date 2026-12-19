@@ -126,7 +126,7 @@ fn campo(conn: &Connection, id: &str) -> Risultato<Campo> {
 }
 
 pub fn salva_campo(conn: &Connection, id: Option<&str>, d: &DatiCampo, autore: &Sessione) -> Risultato<Campo> {
-    richiedi(autore, Permesso::Impostazioni)?;
+    richiedi(autore, Permesso::Sistema)?;
     let prima = id.map(|id| campo(conn, id)).transpose()?;
     let entita = prima.as_ref().map(|p| p.entita).or(d.entita).ok_or_else(|| Errore::dominio("ENTITA", "Indica se il campo è delle lavorazioni o dei clienti."))?;
     let nome = testo::riga(&d.nome, 40, "NOME", "Nome")?;
@@ -209,7 +209,7 @@ pub fn salva_campo(conn: &Connection, id: Option<&str>, d: &DatiCampo, autore: &
 }
 
 pub fn elimina_campo(conn: &Connection, id: &str, autore: &Sessione) -> Risultato<()> {
-    richiedi(autore, Permesso::Impostazioni)?;
+    richiedi(autore, Permesso::Sistema)?;
     let c = campo(conn, id)?;
     if c.usato > 0 {
         return Err(Errore::dominio("IN_USO", "Il campo ha già dei valori: invece di eliminarlo, disattivalo."));
@@ -220,7 +220,7 @@ pub fn elimina_campo(conn: &Connection, id: &str, autore: &Sessione) -> Risultat
 }
 
 pub fn riordina_campi(conn: &Connection, ids: &[String], autore: &Sessione) -> Risultato<()> {
-    richiedi(autore, Permesso::Impostazioni)?;
+    richiedi(autore, Permesso::Sistema)?;
     let tx = conn.unchecked_transaction()?;
     for (i, id) in ids.iter().enumerate() {
         tx.execute("UPDATE custom_fields SET sort_order = ?2 WHERE id = ?1", params![id, i as i64 + 1])?;

@@ -34,6 +34,7 @@ import type { Fase, Permessi, Ruolo } from '../../api/types'
 import { azioni, useArchivio } from '../../api/mock/store'
 import { usePermesso } from '../../lib/sessione'
 import { DESKTOP } from '../../api/piattaforma'
+import { useDesktop } from '../../api/sessione-desktop'
 import { DatiDesktop, LaboratorioDesktop, ProfiliDesktop } from '../../desktop/ImpostazioniDesktop'
 import { CalendarioDesktop } from '../../desktop/impostazioni/Calendario'
 import { CampiDesktop } from '../../desktop/impostazioni/Campi'
@@ -75,16 +76,37 @@ const SEZIONI: { id: string; nome: string; icona: ReactNode; gruppo: string }[] 
   { id: 'programma', nome: 'Programma', icona: <AppWindow />, gruppo: 'Dati e sicurezza' },
 ]
 
-/** Sezioni aperte a tutti i profili: le altre richiedono il permesso "Impostazioni". */
-const SEZIONI_LIBERE = ['aspetto']
+/**
+ * Chi apre ogni sezione. L'aspetto tutti; il lavoro di tutti i giorni (listino, elenchi, orari, copie) chi ha
+ * «Impostazioni»; il sistema (profili, stati, campi, privacy, dati, programma) l'assistenza, o il titolare se non c'è.
+ */
+const PERMESSO_SEZIONE: Record<string, 'impostazioni' | 'sistema' | null> = {
+  aspetto: null,
+  laboratorio: 'impostazioni',
+  tipologie: 'impostazioni',
+  elenchi: 'impostazioni',
+  agenda: 'impostazioni',
+  dashboard: 'impostazioni',
+  backup: 'impostazioni',
+  profili: 'sistema',
+  stati: 'sistema',
+  campi: 'sistema',
+  privacy: 'sistema',
+  dati: 'sistema',
+  programma: 'sistema',
+}
 
 /** Nel programma desktop, le sezioni già collegate ai dati veri. Le altre arrivano con i moduli successivi. */
 const SEZIONI_DESKTOP = ['laboratorio', 'profili', 'aspetto', 'stati', 'tipologie', 'elenchi', 'campi', 'agenda', 'backup', 'privacy', 'dati', 'programma']
 
 export function Impostazioni() {
   const completo = usePermesso('impostazioni')
+  const sistema = usePermesso('sistema')
   const disponibili = DESKTOP ? SEZIONI.filter((x) => SEZIONI_DESKTOP.includes(x.id)) : SEZIONI.filter((x) => !['elenchi', 'programma'].includes(x.id))
-  const visibili = completo ? disponibili : disponibili.filter((x) => SEZIONI_LIBERE.includes(x.id))
+  const visibili = disponibili.filter((x) => {
+    const serve = PERMESSO_SEZIONE[x.id]
+    return !serve || (serve === 'sistema' ? sistema : completo)
+  })
   const { sezione: richiesta } = useParams()
   const sezione = richiesta && visibili.some((x) => x.id === richiesta) ? richiesta : visibili[0].id
   const gruppi = [...new Set(visibili.map((x) => x.gruppo))]
@@ -112,6 +134,7 @@ export function Impostazioni() {
             ))}
           </div>
         ))}
+        {DESKTOP && <InfoProgramma />}
       </nav>
       <div className="min-w-0 flex-1 pt-1">
         {!completo && (
@@ -524,5 +547,22 @@ function SezioneInArrivo({ nome }: { nome: string }) {
       <Titolo titolo={nome} testo="Questa sezione è prevista nel programma completo (vedi documento di progettazione, §3.1)." />
       <Scheda><p className="text-fg-3">Non mostrata nel prototipo.</p></Scheda>
     </>
+  )
+}
+
+/** Versione e, se c'è, chi fa l'assistenza tecnica: a lui vanno chiesti profili, aggiornamenti e ripristini. */
+function InfoProgramma() {
+  const versione = useDesktop((s) => s.avvio?.versione)
+  const assistenza = useDesktop((s) => s.avvio?.assistenza)
+  return (
+    <p className="mt-6 border-t border-line px-2.5 pt-4 text-[0.8rem] leading-relaxed text-fg-3">
+      Versione {versione}
+      {assistenza && (
+        <>
+          <br />
+          Assistenza tecnica: {assistenza}
+        </>
+      )}
+    </p>
   )
 }

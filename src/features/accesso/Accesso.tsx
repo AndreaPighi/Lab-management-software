@@ -225,6 +225,13 @@ function InserisciPin({
     if (esito.attesaSecondi) setAttesaFino(Date.now() + esito.attesaSecondi * 1000)
   }
 
+  // Un profilo senza PIN entra appena scelto.
+  const senzaPin = !!utente.senzaPin
+  useEffect(() => {
+    if (senzaPin) void completo('')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [senzaPin])
+
   const secondi = attesaFino ? Math.max(1, Math.ceil((attesaFino - Date.now()) / 1000)) : 0
   const testo = attesaFino
     ? `Troppi tentativi. Riprova tra ${secondi >= 60 ? `${Math.ceil(secondi / 60)} min` : `${secondi} s`}`

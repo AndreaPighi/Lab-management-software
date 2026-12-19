@@ -55,12 +55,14 @@ export const utenti: Utente[] = [
 export const NOMI_RUOLO: Record<Ruolo, string> = {
   titolare: 'Titolare',
   segreteria: 'Segreteria',
+  assistenza: 'Assistenza',
 }
 
 /** Permessi predefiniti di ogni ruolo. Il titolare può cambiarli in Impostazioni → Profili. */
 export const PERMESSI_RUOLO: Record<Ruolo, Permessi> = {
-  titolare: { prezzi: true, riepiloghi: true, impostazioni: true, eliminazioni: true },
-  segreteria: { prezzi: true, riepiloghi: true, impostazioni: false, eliminazioni: false },
+  titolare: { prezzi: true, riepiloghi: true, impostazioni: true, eliminazioni: true, sistema: true },
+  segreteria: { prezzi: true, riepiloghi: true, impostazioni: false, eliminazioni: false, sistema: false },
+  assistenza: { prezzi: true, riepiloghi: true, impostazioni: true, eliminazioni: true, sistema: true },
 }
 
 /** Dati del laboratorio: compaiono nell'accesso, nel menu e sui cedolini. */

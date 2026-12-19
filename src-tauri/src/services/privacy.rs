@@ -38,7 +38,7 @@ pub fn privacy(conn: &Connection) -> Risultato<Privacy> {
 }
 
 pub fn salva_privacy(conn: &Connection, dati: &Privacy, autore: &Sessione) -> Risultato<Privacy> {
-    richiedi(autore, Permesso::Impostazioni)?;
+    richiedi(autore, Permesso::Sistema)?;
     if !MESI_PROPOSTI.contains(&dati.dopo_mesi) {
         return Err(Errore::dominio("MESI", "Scegli uno dei periodi proposti."));
     }

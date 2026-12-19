@@ -191,7 +191,7 @@ pub fn prepara(conn: &Connection, oggi: NaiveDate) -> Risultato<Sessione> {
 }
 
 fn profilo(conn: &Connection, nome: &str, qualifica: &str, ruolo: Ruolo, tono: &str, persona: bool) -> Risultato<Sessione> {
-    let dati = DatiProfilo { nome: nome.into(), qualifica: qualifica.into(), ruolo, tono: tono.into(), persona, attivo: true };
+    let dati = DatiProfilo { nome: nome.into(), qualifica: qualifica.into(), ruolo, tono: tono.into(), persona, attivo: true, senza_pin: false };
     let p = accesso::crea_profilo(conn, &dati, PIN, None)?;
     accesso::sessione(conn, &p.id)
 }

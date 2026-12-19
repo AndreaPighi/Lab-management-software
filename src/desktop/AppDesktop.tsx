@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router'
 import { AlertTriangle, RotateCw } from 'lucide-react'
 import { api, ErroreApi } from '../api/desktop'
@@ -11,6 +11,7 @@ import { Impostazioni } from '../features/impostazioni/Impostazioni'
 import { Struttura } from '../features/layout/Struttura'
 import { Agenda } from './agenda/Agenda'
 import { ElencoAttivita } from './attivita/ElencoAttivita'
+import { AccessoAssistenza } from './AccessoAssistenza'
 import { FornitoreCreazioneDesktop } from './CreazioneDesktop'
 import { Oggi } from './oggi/Oggi'
 import { ElencoLavorazioni } from './lavorazioni/ElencoLavorazioni'
@@ -65,6 +66,20 @@ export function AppDesktop() {
     document.title = nomeLab ?? 'Gestionale del laboratorio'
   }, [nomeLab])
 
+  // Chi usa il programma da solo entra senza PIN: niente schermata di accesso.
+  const diretto =
+    !sessione && avvio?.stato === 'pronto' && avvio.profili.length === 1 && avvio.profili[0].senzaPin
+      ? avvio.profili[0].id
+      : null
+  const [direttoFallito, setDirettoFallito] = useState<string | null>(null)
+  useEffect(() => {
+    if (!diretto || direttoFallito === diretto) return
+    api.accedi(diretto, '').then(azioniDesktop.entra, (e) => {
+      console.warn('accesso diretto non riuscito', e)
+      setDirettoFallito(diretto)
+    })
+  }, [diretto, direttoFallito])
+
   if (erroreCaricamento) return <SchermataProblema messaggio={erroreCaricamento} />
   if (!avvio) return <Caricamento />
   if (avvio.stato === 'errore') {
@@ -83,8 +98,11 @@ export function AppDesktop() {
   }
 
   const nomeLaboratorio = avvio.laboratorio?.nome ?? 'Laboratorio odontotecnico'
+  if (diretto && direttoFallito !== diretto) return <Caricamento />
   if (!sessione) {
     return (
+      <>
+      <AccessoAssistenza />
       <SchermataAccesso
         key={ultimo ?? 'scelta'}
         profili={avvio.profili}
@@ -108,12 +126,18 @@ export function AppDesktop() {
           }
         }}
       />
+      </>
     )
   }
 
+  // Senza PIN non c'è niente da bloccare; l'assistenza invece si chiude sempre da sola se resta aperta.
+  const bloccoMinuti = avvio.preferenze?.bloccoMinuti ?? 15
+  const minutiBlocco = sessione.utente.senzaPin ? 0 : sessione.utente.ruolo === 'assistenza' ? bloccoMinuti || 15 : bloccoMinuti
+
   return (
     <HashRouter>
-      <BloccoAutomatico minuti={avvio.preferenze?.bloccoMinuti ?? 15} />
+      <BloccoAutomatico minuti={minutiBlocco} />
+      <AccessoAssistenza />
       <FornitoreAvvisi>
         <Promemoria />
         <FornitoreCreazioneDesktop>

@@ -246,6 +246,8 @@ Le funzionalità sono divise in tre gruppi: **Versione 1** (la prima versione da
 - Pagina Oggi: ogni profilo sceglie i riquadri direttamente dalla pagina, con «Personalizza».
 - Aspetto: tema chiaro, scuro o automatico; dimensione del testo normale o grande.
 - Profili utente.
+- Le parti che toccano il funzionamento del programma (profili e permessi, stati e priorità, campi personalizzati, privacy, ripristino delle copie, aggiornamenti, modalità dimostrativa) richiedono il permesso «Sistema» (§9.3). Senza, il titolare vede solo le parti del lavoro di tutti i giorni: dati del laboratorio, aspetto, tipologie e listino, altri elenchi, agenda e orari, copie di sicurezza.
+- In fondo all'elenco delle Impostazioni si vedono la versione del programma e il nome dell'assistenza tecnica, se c'è.
 - Backup e ripristino; posizione dei dati con il pulsante "Apri cartella dati".
 - Privacy: anonimizzazione facoltativa dei pazienti nei lavori vecchi (vedi §9.2).
 
@@ -594,7 +596,7 @@ erDiagram
 | `tags`, `client_tags` | Etichette dei clienti | `name` (unico, maiuscole indifferenti); `client_id`, `tag_id` |
 | `patients` | Pazienti | `client_id`, `first_name`, `last_name`, `sex` (M/F/null), `anonymized_at` |
 | `external_labs` | Laboratori esterni | `name`, `phone`, `email`, `address`, `notes`, `active` |
-| `users` | Profili | `display_name`, `role` (admin/collaborator), `color`, `pin_hash` (facoltativo), `active` |
+| `users` | Profili | `display_name`, `role` (owner/secretary/support), `color`, `pin_hash` (PIN di 4 cifre, o password per l'assistenza), `pin_required` (0 = entra senza PIN; mai per l'assistenza), `active` |
 
 **Lavorazioni**
 
@@ -708,6 +710,21 @@ Due profili (decisione del 16 dicembre 2026). Permessi predefiniti, che il titol
 | Segretario | Sì | Sì | Solo aspetto | No |
 
 Tutti i profili possono gestire lavorazioni, agenda, giro, attività e clienti.
+
+**Profilo di assistenza** (decisione del 19 dicembre 2026). Il programma lo userà solo Christian sul suo PC; la manutenzione la fa lo sviluppatore. Per questo c'è un terzo ruolo, «Assistenza», pensato come un normale accesso autorizzato e non come un ingresso nascosto:
+- lo crea il **titolare**, da Impostazioni → Profili, scegliendo il ruolo Assistenza; ce ne può essere uno solo attivo;
+- entra con una **password** di almeno 8 caratteri (non un PIN), salvata solo come impronta Argon2id come i PIN;
+- non compare nella scelta del profilo: si entra con `Ctrl + Maiusc + A`, che apre la richiesta della password; se il profilo non esiste la combinazione non fa nulla;
+- ha tutti i permessi più **«Sistema»**: profili e permessi, stati e priorità, campi personalizzati, privacy, ripristino delle copie, aggiornamenti, modalità dimostrativa;
+- finché non esiste un profilo di assistenza, il permesso Sistema ce l'ha il titolare; quando esiste, passa all'assistenza e il titolare tiene tutto il resto;
+- mentre è dentro, in alto compare la barra «Accesso assistenza · nome · ogni modifica resta nel registro con questo nome», con il pulsante Esci; `Ctrl + L` e Esci tornano al profilo di prima;
+- ogni modifica finisce nel registro delle operazioni con il suo nome, come per gli altri profili;
+- nelle Impostazioni di Christian si legge sempre «Assistenza tecnica: nome»;
+- il permesso Sistema è controllato anche dal motore del programma, non solo nascosto nelle schermate.
+
+**Entrare senza PIN.** Con il permesso Sistema si può far entrare un profilo senza PIN (Impostazioni → Profili → modifica → «Entra senza PIN»). Se è l'unico profilo attivo, il programma si apre direttamente su di lui e non si blocca mai; il profilo di assistenza chiede sempre la password. In questo caso la protezione dei dati passa tutta all'account di Windows, che va protetto con una password.
+
+L'aiuto a distanza (vedere lo schermo di Christian e intervenire) non è dentro il programma: si usa uno strumento a parte, come Assistenza rapida di Windows, che Christian avvia e accetta ogni volta.
 
 **Cifratura del database: non prevista nella prima versione.** Un PIN di 4 cifre è troppo corto per fare da chiave di cifratura sicura, e salvare la chiave sullo stesso PC darebbe una protezione solo apparente.
 Il PIN dei profili impedisce di usare il programma a chi non lo conosce, ma non protegge i file del database a chi accende il PC e li copia.
@@ -839,7 +856,7 @@ Risposte del 16 dicembre 2026:
 
 | # | Tema | Decisione |
 |---|---|---|
-| 1 | Accessi | Niente controllo remoto. **Due profili con PIN**: Christian (titolare e odontotecnico) e il segretario. Vedi §9.3. |
+| 1 | Accessi | Niente controllo remoto. **Due profili con PIN**: Christian (titolare e odontotecnico) e il segretario. Aggiornato il 19/12/2026: Christian può entrare senza PIN e c'è un profilo di assistenza con password, creato dal titolare, che non compare nella scelta del profilo ma lascia traccia nel registro e nelle Impostazioni. Vedi §9.3. |
 | 2 | Laboratori esterni | I nomi dei laboratori esterni e dei dentisti verranno forniti più avanti. Lo stato "Presso laboratorio esterno" resta nel prototipo in attesa di conferma. |
 | 3 | Backup | Niente chiavette, dischi esterni o servizi cloud. Solo copie automatiche sul PC (§9.4). |
 | 4 | Stati iniziali | Confermati. |

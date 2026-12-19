@@ -7,6 +7,7 @@ import { CheckCircle2, FilePlus2, FolderOpen, HardDrive, History, Info, Loader2,
 import { api, messaggioErrore, type ConfrontoCopia, type ContenutoDati, type Copia } from '../../api/desktop'
 import { azioniDesktop, ricomincia, useDesktop } from '../../api/sessione-desktop'
 import { useAvviso } from '../../components/avvisi'
+import { usePermesso } from '../../lib/sessione'
 import { Dialogo } from '../../components/dialogo'
 import { Interruttore, Pulsante, Scheda, Suggerimento } from '../../components/ui'
 import { cx } from '../../lib/format'
@@ -14,6 +15,8 @@ import { dimensione, NOMI_TIPO_COPIA, quandoCopia } from '../formati'
 
 export function CopieDesktop() {
   const avviso = useAvviso()
+  // Ripristinare sostituisce tutti i dati: lo fa chi gestisce il sistema.
+  const sistema = usePermesso('sistema')
   const preferenze = useDesktop((s) => s.avvio?.preferenze)
   const { copie, carica } = useCopie()
   const [inCorso, setInCorso] = useState(false)
@@ -81,7 +84,7 @@ export function CopieDesktop() {
           </Pulsante>
         </div>
 
-        {copie && <ElencoCopie copie={copie} onCambiate={carica} />}
+        {copie && <ElencoCopie copie={copie} onCambiate={carica} ripristino={sistema} />}
 
         <Suggerimento tono="blue" icona={<Info />}>
           Le copie automatiche e quelle di sicurezza si tengono per 14 giorni, poi si cancellano da sole; quelle fatte a mano restano. Le copie sono su questo PC: se il disco si guasta, si perdono insieme ai dati.
@@ -102,7 +105,7 @@ export function useCopie() {
 }
 
 /** Le copie presenti: da ognuna si può ripristinare. Si può aggiungere una copia portata da un altro PC. */
-export function ElencoCopie({ copie, onCambiate }: { copie: Copia[]; onCambiate: () => void }) {
+export function ElencoCopie({ copie, onCambiate, ripristino = true }: { copie: Copia[]; onCambiate: () => void; ripristino?: boolean }) {
   const avviso = useAvviso()
   const scelta = useRef<HTMLInputElement>(null)
   const [daRipristinare, setDaRipristinare] = useState<Copia | null>(null)
@@ -129,7 +132,7 @@ export function ElencoCopie({ copie, onCambiate }: { copie: Copia[]; onCambiate:
         sottotitolo={copie.length === 1 ? '1 copia' : `${copie.length} copie`}
         corpo="p-0"
         azioni={
-          <Pulsante
+          ripristino && <Pulsante
             variante="fantasma"
             taglia="sm"
             icona={aggiunta ? <Loader2 className="animate-spin" /> : <FilePlus2 />}
@@ -161,9 +164,11 @@ export function ElencoCopie({ copie, onCambiate }: { copie: Copia[]; onCambiate:
                 <span className="flex-1 text-fg">{quandoCopia(c)}</span>
                 <span className="text-fg-3">{NOMI_TIPO_COPIA[c.tipo]}</span>
                 <span className="tabular w-20 text-right text-fg-3">{dimensione(c.dimensione)}</span>
-                <Pulsante variante="fantasma" taglia="sm" icona={<History />} onClick={() => setDaRipristinare(c)} aria-label={`Ripristina la copia: ${quandoCopia(c)}`}>
-                  Ripristina
-                </Pulsante>
+                {ripristino && (
+                  <Pulsante variante="fantasma" taglia="sm" icona={<History />} onClick={() => setDaRipristinare(c)} aria-label={`Ripristina la copia: ${quandoCopia(c)}`}>
+                    Ripristina
+                  </Pulsante>
+                )}
               </div>
             ))}
           </div>

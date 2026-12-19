@@ -42,8 +42,10 @@ pub struct StatoAvvio {
     sessione: Option<Sessione>,
     cartella_dati: String,
     laboratorio: Option<Laboratorio>,
-    /// Profili attivi, per la schermata di accesso.
+    /// Profili da scegliere all'accesso (attivi, senza l'assistenza).
     profili: Vec<Profilo>,
+    /// Il nome di chi fa l'assistenza tecnica, se c'è: compare nelle Impostazioni.
+    assistenza: Option<String>,
     preferenze: Option<Preferenze>,
     calendario: Option<Calendario>,
 }
@@ -61,6 +63,7 @@ pub async fn stato_avvio(stato: State<'_, Stato>) -> Risultato<StatoAvvio> {
         cartella_dati: stato.cartella().to_string_lossy().into_owned(),
         laboratorio: None,
         profili: Vec::new(),
+        assistenza: None,
         preferenze: None,
         calendario: None,
     };
@@ -70,7 +73,8 @@ pub async fn stato_avvio(stato: State<'_, Stato>) -> Risultato<StatoAvvio> {
     stato.con_db(|conn| {
         risposta.stato = if accesso::ci_sono_profili(conn)? { "pronto" } else { "primo_avvio" };
         risposta.laboratorio = Some(impostazioni::laboratorio(conn)?);
-        risposta.profili = accesso::profili(conn, true)?;
+        risposta.profili = accesso::profili_accesso(conn)?;
+        risposta.assistenza = accesso::assistenza(conn)?.map(|p| p.nome);
         risposta.preferenze = Some(impostazioni::preferenze(conn)?);
         risposta.calendario = Some(impostazioni::calendario(conn)?);
         Ok(())
@@ -110,6 +114,7 @@ pub async fn configura_primo_avvio(stato: State<'_, Stato>, dati: DatiPrimoAvvio
                 tono: "teal".into(),
                 persona: true,
                 attivo: true,
+                senza_pin: false,
             },
             &dati.titolare.pin,
             None,
@@ -126,6 +131,7 @@ pub async fn configura_primo_avvio(stato: State<'_, Stato>, dati: DatiPrimoAvvio
                     tono: "amber".into(),
                     persona: !generico,
                     attivo: true,
+                    senza_pin: false,
                 },
                 &s.pin,
                 Some(&titolare.id),
@@ -149,6 +155,14 @@ pub async fn accedi(stato: State<'_, Stato>, profilo_id: String, pin: String) ->
     Ok(s)
 }
 
+/// Accesso di assistenza (Ctrl+Maiusc+A): la password del profilo di assistenza.
+#[tauri::command]
+pub async fn accedi_assistenza(stato: State<'_, Stato>, password: String) -> Risultato<Sessione> {
+    let s = stato.con_db(|conn| accesso::accedi_assistenza(conn, &password, Utc::now()))?;
+    stato.imposta_sessione(Some(s.clone()));
+    Ok(s)
+}
+
 /// Blocco del programma o uscita dal profilo: per continuare serve di nuovo il PIN.
 #[tauri::command]
 pub async fn esci(stato: State<'_, Stato>) -> Risultato<()> {
@@ -160,14 +174,16 @@ pub async fn esci(stato: State<'_, Stato>) -> Risultato<()> {
 
 #[tauri::command]
 pub async fn profili(stato: State<'_, Stato>) -> Risultato<Vec<Profilo>> {
-    stato.sessione()?;
-    stato.con_db(|conn| accesso::profili(conn, false))
+    let s = stato.sessione()?;
+    let tutti = stato.con_db(|conn| accesso::profili(conn, false))?;
+    // L'assistenza la vede solo chi gestisce il sistema.
+    Ok(if Permesso::Sistema.concesso(&s.permessi) { tutti } else { tutti.into_iter().filter(|p| p.ruolo != Ruolo::Assistenza).collect() })
 }
 
 #[tauri::command]
 pub async fn crea_profilo(stato: State<'_, Stato>, dati: DatiProfilo, pin: String) -> Risultato<Profilo> {
     let s = stato.sessione()?;
-    accesso::richiedi(&s, Permesso::Impostazioni)?;
+    accesso::richiedi(&s, Permesso::Sistema)?;
     stato.con_db(|conn| accesso::crea_profilo(conn, &dati, &pin, Some(&s.utente.id)))
 }
 
@@ -240,7 +256,7 @@ pub struct StatoPrivacy {
 #[tauri::command]
 pub async fn privacy(stato: State<'_, Stato>, mesi: Option<u32>) -> Risultato<StatoPrivacy> {
     let s = stato.sessione()?;
-    accesso::richiedi(&s, Permesso::Impostazioni)?;
+    accesso::richiedi(&s, Permesso::Sistema)?;
     stato.con_db(|conn| {
         let impostazioni = privacy::privacy(conn)?;
         let mesi = mesi.unwrap_or(impostazioni.dopo_mesi);
@@ -368,7 +384,7 @@ fn puo_ripristinare(stato: &Stato) -> Risultato<()> {
     if stato.ripristinabile() {
         return Ok(());
     }
-    accesso::richiedi(&stato.sessione()?, Permesso::Impostazioni)
+    accesso::richiedi(&stato.sessione()?, Permesso::Sistema)
 }
 
 #[derive(Serialize)]
@@ -424,7 +440,7 @@ pub async fn esci_da_dimostrazione(app: AppHandle, stato: State<'_, Stato>) -> R
 /* ------------------------------------------------------------------ Aggiornamenti del programma */
 
 fn puo_aggiornare(stato: &Stato) -> Risultato<()> {
-    accesso::richiedi(&stato.sessione()?, Permesso::Impostazioni)?;
+    accesso::richiedi(&stato.sessione()?, Permesso::Sistema)?;
     if stato.dimostrativo() {
         return Err(Errore::dominio("DIMOSTRAZIONE", "Torna ai dati veri per aggiornare il programma."));
     }

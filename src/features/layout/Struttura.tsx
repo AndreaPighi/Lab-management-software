@@ -29,7 +29,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useArchivio } from '../../api/mock/store'
 import { messaggioErrore } from '../../api/desktop'
 import { DESKTOP } from '../../api/piattaforma'
-import { azioniDesktop, useDesktop } from '../../api/sessione-desktop'
+import { azioniDesktop, leggiDesktop, useDesktop } from '../../api/sessione-desktop'
 import { attivitaAperte, eAperta, eInRitardo, oggiISO, tappeDelGiorno } from '../../api/selettori'
 import { useAvviso } from '../../components/avvisi'
 import { Avatar, Kbd, Pulsante, PulsanteIcona } from '../../components/ui'
@@ -43,6 +43,7 @@ import { RicercaGlobale } from './RicercaGlobale'
 import { DialogoPin } from '../../desktop/ImpostazioniDesktop'
 import { useConteggiDesktop } from '../../desktop/conteggi'
 import { RicercaDesktop } from '../../desktop/Ricerca'
+import { BarraAssistenza } from '../../desktop/AccessoAssistenza'
 
 function useConteggi() {
   return useArchivio((s) => {
@@ -152,41 +153,62 @@ function SceltaTema() {
 
 function MenuProfilo({ ridotto }: { ridotto: boolean }) {
   const utente = useUtente()
+  const altriProfili = useDesktop((s) => (s.avvio?.profili.length ?? 0) > 1)
   const [cambioPin, setCambioPin] = useState(false)
+  const assistenza = utente.ruolo === 'assistenza'
+  const senzaPin = !!utente.senzaPin
+  const chi = (
+    <>
+      <Avatar nome={utente.nome} tono={utente.tono} taglia="sm" />
+      {!ridotto && (
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[0.9rem] font-semibold text-white">{utente.nome}</span>
+          <span className="block truncate text-[0.74rem] text-[var(--side-fg-3)]">{utente.qualifica}</span>
+        </span>
+      )}
+    </>
+  )
+  // Senza PIN e da solo: non c'è niente da bloccare né da cambiare.
+  if (senzaPin && !altriProfili) {
+    return <div className={cx('flex w-full items-center gap-2.5 rounded-xl p-1.5', ridotto && 'justify-center')}>{chi}</div>
+  }
   return (
     <>
-    <Menu
-      allinea="start"
-      innesco={
-        <button
-          type="button"
-          className={cx(
-            'flex w-full items-center gap-2.5 rounded-xl p-1.5 text-left transition-colors hover:bg-[var(--side-hover)]',
-            ridotto && 'justify-center',
-          )}
-          aria-label={`Profilo attivo: ${utente.nome}. Apri il menu del profilo`}
-        >
-          <Avatar nome={utente.nome} tono={utente.tono} taglia="sm" />
-          {!ridotto && (
-            <>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[0.9rem] font-semibold text-white">{utente.nome}</span>
-                <span className="block truncate text-[0.74rem] text-[var(--side-fg-3)]">{utente.qualifica}</span>
-              </span>
-              <ChevronDown className="size-4 text-[var(--side-fg-3)]" />
-            </>
-          )}
-        </button>
-      }
-    >
-      <TitoloMenu>{utente.nome}</TitoloMenu>
-      <VoceMenu icona={<Lock />} scorciatoia="Ctrl L" onSeleziona={bloccaProgramma}>Blocca il programma</VoceMenu>
-      <VoceMenu icona={<UserRoundCog />} onSeleziona={esciDalProfilo}>Cambia profilo</VoceMenu>
-      {DESKTOP && <VoceMenu icona={<KeyRound />} onSeleziona={() => setCambioPin(true)}>Cambia il mio PIN</VoceMenu>}
-      <SeparatoreMenu />
-      <VoceMenu icona={<LogOut />} onSeleziona={esciDalProfilo}>Esci</VoceMenu>
-    </Menu>
-    {cambioPin && <DialogoPin profilo={utente} sonoIo onChiudi={() => setCambioPin(false)} />}
+      <Menu
+        allinea="start"
+        innesco={
+          <button
+            type="button"
+            className={cx(
+              'flex w-full items-center gap-2.5 rounded-xl p-1.5 text-left transition-colors hover:bg-[var(--side-hover)]',
+              ridotto && 'justify-center',
+            )}
+            aria-label={`Profilo attivo: ${utente.nome}. Apri il menu del profilo`}
+          >
+            {chi}
+            {!ridotto && <ChevronDown className="size-4 text-[var(--side-fg-3)]" />}
+          </button>
+        }
+      >
+        <TitoloMenu>{utente.nome}</TitoloMenu>
+        {assistenza ? (
+          <>
+            <VoceMenu icona={<LogOut />} scorciatoia="Ctrl L" onSeleziona={esciDalProfilo}>Esci dall’assistenza</VoceMenu>
+            <VoceMenu icona={<KeyRound />} onSeleziona={() => setCambioPin(true)}>Cambia la mia password</VoceMenu>
+          </>
+        ) : senzaPin ? (
+          <VoceMenu icona={<UserRoundCog />} onSeleziona={esciDalProfilo}>Cambia profilo</VoceMenu>
+        ) : (
+          <>
+            <VoceMenu icona={<Lock />} scorciatoia="Ctrl L" onSeleziona={bloccaProgramma}>Blocca il programma</VoceMenu>
+            <VoceMenu icona={<UserRoundCog />} onSeleziona={esciDalProfilo}>Cambia profilo</VoceMenu>
+            {DESKTOP && <VoceMenu icona={<KeyRound />} onSeleziona={() => setCambioPin(true)}>Cambia il mio PIN</VoceMenu>}
+            <SeparatoreMenu />
+            <VoceMenu icona={<LogOut />} onSeleziona={esciDalProfilo}>Esci</VoceMenu>
+          </>
+        )}
+      </Menu>
+      {cambioPin && <DialogoPin profilo={utente} sonoIo onChiudi={() => setCambioPin(false)} />}
     </>
   )
 }
@@ -231,7 +253,8 @@ export function Struttura() {
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') {
         e.preventDefault()
-        bloccaProgramma()
+        if (DESKTOP && leggiDesktop().sessione?.utente.ruolo === 'assistenza') esciDalProfilo()
+        else bloccaProgramma()
       }
     }
     window.addEventListener('keydown', tasto)
@@ -246,6 +269,7 @@ export function Struttura() {
         </div>
       )}
       {DESKTOP && <BarraDimostrativa />}
+      {DESKTOP && <BarraAssistenza />}
       <div className="flex min-h-0 flex-1">
         {/* Menu laterale */}
         <aside

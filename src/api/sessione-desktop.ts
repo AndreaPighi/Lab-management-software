@@ -65,7 +65,8 @@ export const azioniDesktop = {
 
   /** Blocca il programma: per continuare serve di nuovo il PIN dello stesso profilo. */
   async blocca() {
-    if (!stato.sessione) return
+    // Un profilo senza PIN non si blocca: rientrerebbe subito.
+    if (!stato.sessione || stato.sessione.utente.senzaPin) return
     aggiorna({ sessione: null, bloccato: true })
     await api.esci().catch(() => {})
     await ricaricaAvvio()

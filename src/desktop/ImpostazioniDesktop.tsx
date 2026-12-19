@@ -23,7 +23,10 @@ function Titolo({ titolo, testo }: { titolo: string; testo: string }) {
   )
 }
 
-const NOMI_RUOLO: Record<Ruolo, string> = { titolare: 'Titolare', segreteria: 'Segreteria' }
+const NOMI_RUOLO: Record<Ruolo, string> = { titolare: 'Titolare', segreteria: 'Segreteria', assistenza: 'Assistenza' }
+
+const eAssistenza = (p: { ruolo: Ruolo }) => p.ruolo === 'assistenza'
+const PASSWORD_MINIMA = 8
 
 /* ------------------------------------------------------------------ Laboratorio */
 
@@ -170,7 +173,10 @@ export function ProfiliDesktop() {
 
   return (
     <>
-      <Titolo titolo="Profili e accessi" testo="Ognuno entra con il suo profilo e il suo PIN. Ogni modifica registra chi l'ha fatta, e ogni profilo vede solo ciò che gli serve." />
+      <Titolo
+        titolo="Profili e accessi"
+        testo="Ognuno entra con il suo profilo. Ogni modifica registra chi l'ha fatta, e ogni profilo vede solo ciò che gli serve. L'assistenza entra con Ctrl+Maiusc+A e la sua password, e non compare nella scelta dei profili."
+      />
       <div className="flex flex-col gap-5">
         <Scheda corpo="p-0">
           {profili === null && <p className="px-4 py-3 text-fg-3">Caricamento…</p>}
@@ -182,11 +188,15 @@ export function ProfiliDesktop() {
                   {u.nome}
                   {u.id === io.id && <span className="ml-2 text-[0.8rem] font-normal text-fg-3">(sei tu)</span>}
                 </p>
-                <p className="truncate text-[0.84rem] text-fg-3">{u.attivo === false ? 'Disattivato: non compare all’accesso' : u.qualifica}</p>
+                <p className="truncate text-[0.84rem] text-fg-3">
+                  {u.attivo === false ? 'Disattivato: non compare all’accesso' : [u.qualifica, u.senzaPin && 'entra senza PIN'].filter(Boolean).join(' · ')}
+                </p>
               </div>
               <span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-[0.8rem] font-medium text-fg-2 ring-1 ring-line ring-inset">{NOMI_RUOLO[u.ruolo]}</span>
               <Pulsante taglia="sm" variante="fantasma" icona={<Pencil />} onClick={() => setModifica(u)}>Modifica</Pulsante>
-              <Pulsante taglia="sm" icona={<KeyRound />} onClick={() => setPin(u)}>{u.id === io.id ? 'Cambia PIN' : 'Nuovo PIN'}</Pulsante>
+              <Pulsante taglia="sm" icona={<KeyRound />} onClick={() => setPin(u)}>
+                {eAssistenza(u) ? (u.id === io.id ? 'Cambia password' : 'Nuova password') : u.id === io.id ? 'Cambia PIN' : 'Nuovo PIN'}
+              </Pulsante>
             </div>
           ))}
           <div className="border-t border-line p-3">
@@ -221,6 +231,10 @@ export function ProfiliDesktop() {
               ))}
             </tbody>
           </table>
+          <p className="border-t border-line px-4 py-3 text-[0.86rem] text-fg-3">
+            Profili, stati, campi personalizzati, privacy, ripristino delle copie e aggiornamenti li gestisce il profilo Assistenza.
+            Finché non c’è, li gestisce il titolare.
+          </p>
         </Scheda>
 
         <Scheda titolo="Blocco automatico" icona={<Timer />}>
@@ -258,15 +272,38 @@ function DialogoProfilo({ profilo, sonoIo, onChiudi, onSalvato }: { profilo: Pro
   const avviso = useAvviso()
   const [dati, setDati] = useState<DatiProfilo>(
     profilo
-      ? { nome: profilo.nome, qualifica: profilo.qualifica, ruolo: profilo.ruolo, tono: profilo.tono, persona: profilo.persona, attivo: profilo.attivo !== false }
-      : { nome: '', qualifica: 'Segreteria · accettazione, agenda e consegne', ruolo: 'segreteria', tono: 'violet', persona: true, attivo: true },
+      ? {
+          nome: profilo.nome,
+          qualifica: profilo.qualifica,
+          ruolo: profilo.ruolo,
+          tono: profilo.tono,
+          persona: profilo.persona,
+          attivo: profilo.attivo !== false,
+          senzaPin: !!profilo.senzaPin,
+        }
+      : { nome: '', qualifica: 'Segreteria · accettazione, agenda e consegne', ruolo: 'segreteria', tono: 'violet', persona: true, attivo: true, senzaPin: false },
   )
   const [pin, setPin] = useState('')
   const [conferma, setConferma] = useState('')
   const [errore, setErrore] = useState('')
   const [invio, setInvio] = useState(false)
   const nuovo = !profilo
-  const pinValido = /^\d{4}$/.test(pin) && pin === conferma
+  const assistenza = dati.ruolo === 'assistenza'
+  const pinValido = (assistenza ? pin.length >= PASSWORD_MINIMA : /^\d{4}$/.test(pin)) && pin === conferma
+  const scegliRuolo = (ruolo: Ruolo) => {
+    // Cambiando tra PIN e password, quello già scritto non vale più.
+    if ((ruolo === 'assistenza') !== assistenza) {
+      setPin('')
+      setConferma('')
+    }
+    const qualifiche: Record<Ruolo, string> = {
+      titolare: 'Titolare · odontotecnico',
+      segreteria: 'Segreteria · accettazione, agenda e consegne',
+      assistenza: 'Assistenza tecnica e aggiornamenti',
+    }
+    const predefinita = Object.values(qualifiche).includes(dati.qualifica) || !dati.qualifica
+    setDati({ ...dati, ruolo, senzaPin: ruolo === 'assistenza' ? false : dati.senzaPin, qualifica: predefinita ? qualifiche[ruolo] : dati.qualifica })
+  }
 
   const salva = async (e: FormEvent) => {
     e.preventDefault()
@@ -322,10 +359,20 @@ function DialogoProfilo({ profilo, sonoIo, onChiudi, onSalvato }: { profilo: Pro
         <Campo etichetta="Descrizione" aiuto="Compare sotto il nome, es. «Segreteria · accettazione e consegne».">
           <CampoTesto value={dati.qualifica} onChange={(e) => setDati({ ...dati, qualifica: e.target.value })} maxLength={80} />
         </Campo>
-        <Campo etichetta="Ruolo" aiuto={sonoIo ? 'Non puoi cambiare il ruolo del profilo che stai usando.' : 'Il titolare vede e può fare tutto.'}>
-          <Selezione value={dati.ruolo} disabled={sonoIo} onChange={(e) => setDati({ ...dati, ruolo: e.target.value as Ruolo })} className="w-56">
+        <Campo
+          etichetta="Ruolo"
+          aiuto={
+            sonoIo
+              ? 'Non puoi cambiare il ruolo del profilo che stai usando.'
+              : assistenza
+                ? 'Manutenzione e aggiornamenti: entra con Ctrl+Maiusc+A e una password, non compare nella scelta dei profili.'
+                : 'Il titolare vede e può fare tutto il lavoro del laboratorio.'
+          }
+        >
+          <Selezione value={dati.ruolo} disabled={sonoIo || (!nuovo && assistenza)} onChange={(e) => scegliRuolo(e.target.value as Ruolo)} className="w-56">
             <option value="segreteria">Segreteria</option>
             <option value="titolare">Titolare</option>
+            {(nuovo || assistenza) && <option value="assistenza">Assistenza</option>}
           </Selezione>
         </Campo>
         <label className="flex items-start gap-3">
@@ -335,6 +382,17 @@ function DialogoProfilo({ profilo, sonoIo, onChiudi, onSalvato }: { profilo: Pro
             <span className="block text-[0.84rem] text-fg-3">Così il programma la saluta per nome. Lascialo spento per nomi generici come «Segretario».</span>
           </span>
         </label>
+        {!nuovo && !assistenza && (
+          <label className="flex items-start gap-3">
+            <Interruttore attivo={dati.senzaPin} onCambia={(v) => setDati({ ...dati, senzaPin: v })} etichetta="Entra senza PIN" />
+            <span>
+              <span className="block text-fg">Entra senza PIN</span>
+              <span className="block text-[0.84rem] text-fg-3">
+                Se è l’unico profilo, il programma si apre direttamente. Proteggi Windows con una password: chi accende il PC vede tutto.
+              </span>
+            </span>
+          </label>
+        )}
         {!nuovo && !sonoIo && (
           <label className="flex items-start gap-3">
             <Interruttore attivo={dati.attivo} onCambia={(v) => setDati({ ...dati, attivo: v })} etichetta="Profilo attivo" />
@@ -344,7 +402,17 @@ function DialogoProfilo({ profilo, sonoIo, onChiudi, onSalvato }: { profilo: Pro
             </span>
           </label>
         )}
-        {nuovo && (
+        {nuovo && assistenza && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Campo etichetta={`Password (almeno ${PASSWORD_MINIMA} caratteri)`} obbligatorio>
+              <CampoPassword valore={pin} onCambia={setPin} />
+            </Campo>
+            <Campo etichetta="Ripeti la password" obbligatorio errore={conferma && pin !== conferma ? 'Le due password non coincidono' : undefined}>
+              <CampoPassword valore={conferma} onCambia={setConferma} />
+            </Campo>
+          </div>
+        )}
+        {nuovo && !assistenza && (
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo etichetta="PIN (4 cifre)" obbligatorio>
               <CampoPin valore={pin} onCambia={setPin} />
@@ -360,9 +428,11 @@ function DialogoProfilo({ profilo, sonoIo, onChiudi, onSalvato }: { profilo: Pro
   )
 }
 
-function CampoPin({ valore, onCambia, etichetta }: { valore: string; onCambia: (v: string) => void; etichetta?: string }) {
+/** `id` arriva da Campo: così l'etichetta è collegata al campo. */
+function CampoPin({ valore, onCambia, etichetta, id }: { valore: string; onCambia: (v: string) => void; etichetta?: string; id?: string }) {
   return (
     <CampoTesto
+      id={id}
       type="password"
       inputMode="numeric"
       autoComplete="off"
@@ -375,7 +445,13 @@ function CampoPin({ valore, onCambia, etichetta }: { valore: string; onCambia: (
   )
 }
 
-/** Cambio del PIN: il proprio (serve quello attuale) o, per il titolare, quello degli altri profili. */
+function CampoPassword({ valore, onCambia, etichetta, id }: { valore: string; onCambia: (v: string) => void; etichetta?: string; id?: string }) {
+  return (
+    <CampoTesto id={id} type="password" autoComplete="new-password" maxLength={64} aria-label={etichetta} value={valore} onChange={(e) => onCambia(e.target.value)} />
+  )
+}
+
+/** Cambio del PIN (o della password dell'assistenza): il proprio, con quello attuale, o quello degli altri profili. */
 export function DialogoPin({ profilo, sonoIo, onChiudi }: { profilo: Profilo; sonoIo: boolean; onChiudi: () => void }) {
   const avviso = useAvviso()
   const [attuale, setAttuale] = useState('')
@@ -383,7 +459,11 @@ export function DialogoPin({ profilo, sonoIo, onChiudi }: { profilo: Profilo; so
   const [conferma, setConferma] = useState('')
   const [errore, setErrore] = useState('')
   const [invio, setInvio] = useState(false)
-  const valido = (!sonoIo || attuale.length === 4) && /^\d{4}$/.test(nuovo) && nuovo === conferma
+  const password = eAssistenza(profilo)
+  const parola = password ? 'password' : 'PIN'
+  const Campo1 = password ? CampoPassword : CampoPin
+  const valido =
+    (!sonoIo || attuale.length >= (password ? 1 : 4)) && (password ? nuovo.length >= PASSWORD_MINIMA : /^\d{4}$/.test(nuovo)) && nuovo === conferma
 
   const salva = async (e: FormEvent) => {
     e.preventDefault()
@@ -392,7 +472,7 @@ export function DialogoPin({ profilo, sonoIo, onChiudi }: { profilo: Profilo; so
     setErrore('')
     try {
       await api.cambiaPin(profilo.id, sonoIo ? attuale : null, nuovo)
-      avviso({ tipo: 'successo', testo: sonoIo ? 'Il tuo PIN è cambiato' : `Nuovo PIN impostato per ${profilo.nome}` })
+      avviso({ tipo: 'successo', testo: sonoIo ? `${password ? 'La tua password' : 'Il tuo PIN'} è cambiat${password ? 'a' : 'o'}` : `Nuovo ${parola} impostato per ${profilo.nome}` })
       onChiudi()
     } catch (err) {
       setErrore(messaggioErrore(err))
@@ -404,27 +484,30 @@ export function DialogoPin({ profilo, sonoIo, onChiudi }: { profilo: Profilo; so
     <Dialogo
       aperto
       onChiudi={onChiudi}
-      titolo={sonoIo ? 'Cambia il tuo PIN' : `Nuovo PIN per ${profilo.nome}`}
+      titolo={sonoIo ? `Cambia ${password ? 'la tua password' : 'il tuo PIN'}` : `Nuovo ${parola} per ${profilo.nome}`}
       descrizione={sonoIo ? undefined : 'Comunicalo a voce: il programma non lo mostra mai.'}
       larghezza="max-w-md"
       piede={
         <>
           <Pulsante variante="fantasma" onClick={onChiudi}>Annulla</Pulsante>
-          <Pulsante type="submit" form="modulo-pin" variante="primario" disabled={!valido || invio}>Salva il PIN</Pulsante>
+          <Pulsante type="submit" form="modulo-pin" variante="primario" disabled={!valido || invio}>Salva {password ? 'la password' : 'il PIN'}</Pulsante>
         </>
       }
     >
       <form id="modulo-pin" onSubmit={salva} className="flex flex-col gap-4">
         {sonoIo && (
-          <Campo etichetta="PIN attuale">
-            <CampoPin valore={attuale} onCambia={setAttuale} />
+          <Campo etichetta={`${password ? 'Password attuale' : 'PIN attuale'}`}>
+            <Campo1 valore={attuale} onCambia={setAttuale} />
           </Campo>
         )}
-        <Campo etichetta="Nuovo PIN (4 cifre)">
-          <CampoPin valore={nuovo} onCambia={setNuovo} />
+        <Campo etichetta={password ? `Nuova password (almeno ${PASSWORD_MINIMA} caratteri)` : 'Nuovo PIN (4 cifre)'}>
+          <Campo1 valore={nuovo} onCambia={setNuovo} />
         </Campo>
-        <Campo etichetta="Ripeti il nuovo PIN" errore={conferma.length === 4 && nuovo !== conferma ? 'I due PIN non coincidono' : undefined}>
-          <CampoPin valore={conferma} onCambia={setConferma} />
+        <Campo
+          etichetta={`Ripeti ${password ? 'la nuova password' : 'il nuovo PIN'}`}
+          errore={conferma.length >= (password ? 1 : 4) && nuovo !== conferma ? `Non coincidono` : undefined}
+        >
+          <Campo1 valore={conferma} onCambia={setConferma} />
         </Campo>
         {errore && <p className="text-[0.9rem] font-medium text-danger" role="alert">{errore}</p>}
       </form>
