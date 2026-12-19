@@ -95,6 +95,11 @@ Le funzionalità sono divise in tre gruppi: **Versione 1** (la prima versione da
 - Grafico delle consegne delle ultime settimane.
 - **Personalizzabile:** ogni utente sceglie quali riquadri vedere e in che ordine.
 - Nel programma: visibili in partenza giro di oggi, ritardi e scadenze, appuntamenti, attività e "Da sistemare" (ritiri da registrare, lavorazioni sospese o presso laboratori esterni); da accendere, se servono, consegne dei prossimi giorni, lavorazioni per stato, ricevute e consegnate, copie di sicurezza. La pagina si aggiorna da sola dopo ogni modifica, ogni due minuti e a mezzanotte. Un avviso compare solo quando serve: dati del laboratorio da completare, copie di sicurezza ferme da più di tre giorni.
+- **Schermo laboratorio** (pulsante nella pagina Oggi): una finestra a parte, a schermo intero, da tenere accesa al banco o su un secondo monitor.
+  - Mostra in grande i ritardi e le consegne dei prossimi giorni di lavoro: lavoro, studio, stato, orario e codice. Le lavorazioni pronte sono in fondo e più chiare.
+  - Si aggiorna da sola. Se in un giorno i lavori non ci stanno tutti, li mostra a turno.
+  - Non contiene pazienti né prezzi (un privato compare come «Privato»): per questo si apre solo dopo il PIN, ma resta accesa anche con il programma bloccato.
+  - Esc la chiude, F11 la riduce a finestra. Si chiude anche con il programma e quando si cambiano tutti i dati.
 
 #### Clienti
 - Tipi di cliente: **studio dentistico** (anche cliniche e catene) e **privato**.
@@ -114,7 +119,9 @@ Le funzionalità sono divise in tre gruppi: **Versione 1** (la prima versione da
   - attività;
   - registro delle comunicazioni;
   - note;
-  - allegati.
+  - allegati;
+  - **andamento** degli ultimi 12 mesi, anche per singolo dentista: lavorazioni ricevute, puntualità, rifacimenti, valore, lavori più richiesti;
+  - **prezzi concordati** con quello studio, quando sono diversi dal listino.
 - **Pulsante WhatsApp**: apre la chat con lo studio o con il dentista.
 - **Registro comunicazioni**: con un clic si annota una telefonata o un messaggio importante (canale, data e ora, una riga di testo), eventualmente collegato a una lavorazione.
 - Ricerca rapida, filtri, archiviazione. L'eliminazione è possibile solo con una conferma esplicita.
@@ -138,6 +145,8 @@ Le funzionalità sono divise in tre gruppi: **Versione 1** (la prima versione da
   - quantità e prezzo.
 
   Il prezzo totale è la somma delle voci.
+- **Prezzo dal listino**: ogni tipologia può avere un prezzo per elemento, per arcata o a pezzo. Scegliendola, il prezzo della voce si compila da solo; si può sempre scrivere a mano e tornare al listino con un clic. Se lo studio ha un prezzo concordato, vale quello.
+- **Giornate piene**: scegliendo la consegna si vede quante ce ne sono già quel giorno. Se la giornata è piena o il laboratorio è chiuso, il programma propone il giorno libero più vicino, prima e dopo. È un consiglio: si può confermare lo stesso.
 - **Materiale ricevuto** dallo studio (impronta, modello, registrazione occlusale, componenti…), con l'indicazione di cosa va restituito.
 - **Allegati** (foto, PDF, scansioni). Il gestionale ne conserva una copia nella propria cartella, in una sottocartella con il codice della lavorazione (fino a 50 MB per file). Le copie di sicurezza giornaliere contengono solo il database: vedi §9.4.
 - **Stati personalizzabili**, con **storico** di ogni cambio (data, ora, chi l'ha fatto, nota facoltativa).
@@ -207,7 +216,7 @@ Le funzionalità sono divise in tre gruppi: **Versione 1** (la prima versione da
 #### Impostazioni
 - Dati del laboratorio (nome, indirizzo, logo), utilizzati nell'intestazione e nei documenti stampati.
 - Elenchi personalizzabili:
-  - categorie e tipologie di lavorazione;
+  - categorie e tipologie di lavorazione, con il **listino prezzi**;
   - materiali e colori;
   - stati;
   - priorità;
@@ -232,6 +241,7 @@ Le funzionalità sono divise in tre gruppi: **Versione 1** (la prima versione da
   - giorni lavorativi (anche il sabato, se serve) e orario di lavoro, evidenziato in agenda;
   - chiusure (ferie, ponti, santo patrono), anche ripetute ogni anno: in quei giorni non si propongono consegne e l'agenda li mostra;
   - giorni di preavviso per le consegne in scadenza (da 1 a 5 giorni lavorativi);
+  - con quante consegne una giornata è piena (5 in partenza, oppure mai);
   - l'agenda ricorda da sola l'ultima vista usata.
 - Pagina Oggi: ogni profilo sceglie i riquadri direttamente dalla pagina, con «Personalizza».
 - Aspetto: tema chiaro, scuro o automatico; dimensione del testo normale o grande.
@@ -252,7 +262,8 @@ Le funzionalità sono divise in tre gruppi: **Versione 1** (la prima versione da
 |---|---|
 | Documenti di consegna: cedolino, DDT, dichiarazione di conformità | Richiesti, ma non prioritari ("intanto gestione operativa"). Il cedolino è anticipato alla versione 1: vedi §14. |
 | Messaggi precompilati per WhatsApp o email ("il lavoro è pronto") | Indicato come possibile sviluppo futuro. |
-| Listini prezzi per cliente, preventivi | Rimandati insieme alla parte economica. |
+| Preventivi | Rimandati insieme alla parte economica. Il listino e i prezzi concordati per studio sono già nel programma (§3.1). |
+| Lavori tipo: una voce già pronta con materiale, colore e tempi | Proposta il 19 dicembre 2026, da fare più avanti. |
 | Codici QR sui documenti | Giudicati interessanti; utili quando ci saranno i documenti stampati. |
 | Uso su più PC o da telefono | Obiettivo finale: più PC. Si parte con uno solo; il programma è predisposto (vedi §7.2 e §8.1). |
 | Icona nell'area di notifica e avvio con Windows | Da valutare dopo l'uso reale delle notifiche. |
@@ -611,7 +622,8 @@ erDiagram
 |---|---|
 | `job_statuses` | Stati: `name`, `phase` (uno degli 8 gruppi fissi), `color`, `sort_order`, `active` |
 | `priorities` | Priorità: `name`, `level`, `color`, `is_default` |
-| `job_categories`, `job_types` | Categorie e tipologie di lavorazione |
+| `job_categories`, `job_types` | Categorie e tipologie di lavorazione; per le tipologie `per_tooth`, `by_piece` e il prezzo di listino `price_cents` (vuoto: nessun prezzo) |
+| `client_prices` | Prezzi concordati con un cliente: `client_id`, `job_type_id`, `price_cents` |
 | `activity_types` | Tipi di attività: `name`, `tone` (colore), `route_kind` (ritiro/altra tappa/nessuna), `sort_order`, `active` |
 | `event_types` | Tipi di impegno: `name`, `tone` (colore), `sort_order`, `active` |
 | `lookup_values` | Elenchi semplici personalizzabili: materiali, colori, voci di materiale ricevuto, motivi di rifacimento, etichette |
@@ -800,6 +812,8 @@ Lo sviluppo procede per **moduli**. Ogni modulo si chiude con: test automatici s
 Il backup è già nel modulo 0: nessun dato reale deve essere inserito prima che esista un backup funzionante.
 
 **Avanzamento (18 dicembre 2026):** moduli da 0 a 5 pronti; resta il modulo 6 (collaudo, manuale, versione 1.0). Il modulo 5 comprende le impostazioni complete (elenchi modificabili, agenda e orari), i campi personalizzati, l'anonimizzazione, il ripristino guidato, la modalità dimostrativa, la versione portatile e «Controlla aggiornamenti». Il modulo 4 comprende la pagina Oggi (numeri del giorno e riquadri scelti da ogni profilo), la ricerca con Ctrl+K, il riepilogo mensile per dentista (stampa A4 o PDF, Excel), le statistiche di un periodo e l'esportazione in Excel di lavorazioni e clienti. Il modulo 3 comprende il giro (consegne, ritiri e altre tappe, ordine trascinabile, percorso nelle mappe, stampa di tutti i cedolini del giorno, ritiri da registrare), le attività (tasto T, attività automatiche dalle lavorazioni sospese o affidate all'esterno), l'agenda (giorno, settimana, mese ed elenco; appuntamenti con il tasto A o selezionando una fascia; trascinamento di appuntamenti, consegne e attività) e i promemoria (notifica di Windows e avviso nel programma, controllati ogni minuto). L'installer viene creato da GitHub Actions a ogni modifica del programma (`.github/workflows/installer.yml`).
+
+**Dopo le prime prove (19 dicembre 2026):** listino prezzi con i prezzi concordati per studio, avviso sulle giornate piene, andamento dello studio e schermo del laboratorio (§3.1). Nessuna voce nuova nel menu: ogni cosa sta dove si lavora già.
 
 **Aggiornamenti del programma:** dalla prima versione pubblicata su GitHub si aggiorna con «Controlla aggiornamenti» (§11). L'aggiornamento da una versione pubblicata alla successiva si prova nel modulo 6.
 

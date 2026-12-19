@@ -19,6 +19,7 @@ import {
   ListChecks,
   Loader2,
   MapPin,
+  MonitorPlay,
   PackageCheck,
   PackageOpen,
   PauseCircle,
@@ -244,6 +245,7 @@ function Intestazione({
 }) {
   const crea = useCreazione()
   const naviga = useNavigate()
+  const avviso = useAvviso()
   const riepiloghi = usePermesso('riepiloghi')
   const i = c.indicatori
   const fatte = tappe.filter((t) => t.fatta).length
@@ -283,6 +285,14 @@ function Intestazione({
             </Pulsante>
             <Pulsante variante="fantasma" icona={<SlidersHorizontal />} onClick={onPersonalizza}>
               Personalizza
+            </Pulsante>
+            <Pulsante
+              variante="fantasma"
+              icona={<MonitorPlay />}
+              onClick={() => void api.apriSchermo().catch((e) => avviso({ tipo: 'errore', testo: messaggioErrore(e) }))}
+              title="Le consegne in grande, da tenere accese al banco o su un secondo schermo"
+            >
+              Schermo laboratorio
             </Pulsante>
           </div>
         </div>

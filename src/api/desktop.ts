@@ -506,6 +506,28 @@ export interface LavorazioneInElenco {
   sollecitareIl: string | null
 }
 
+/** Un lavoro sulla schermata del laboratorio: senza paziente e senza prezzo. */
+export interface LavoroSchermoApi {
+  codice: string
+  cliente: string
+  voci: string[]
+  consegnaIl: string
+  consegnaOra: string | null
+  inRitardo: boolean
+  livelloPriorita: number
+  fase: Fase
+  stato: string
+  tono: Tono
+}
+
+export interface SchermoApi {
+  laboratorio: string
+  calendario: Calendario
+  dimostrativo: boolean
+  lavori: LavoroSchermoApi[]
+  sospese: number
+}
+
 export interface Collegata {
   id: Id
   codice: string
@@ -986,6 +1008,11 @@ export const api = {
   /** Vuoto se il profilo non ha mai scelto i riquadri: valgono quelli predefiniti. */
   riquadriOggi: () => chiama<RiquadroApi[]>('riquadri_oggi'),
   salvaRiquadriOggi: (riquadri: RiquadroApi[]) => chiama<RiquadroApi[]>('salva_riquadri_oggi', { riquadri }),
+  /** Apre la schermata del laboratorio, sul secondo schermo se c'è. */
+  apriSchermo: () => chiama<void>('apri_schermo'),
+  schermo: () => chiama<SchermoApi>('schermo'),
+  schermoIntero: () => chiama<void>('schermo_intero'),
+  chiudiSchermo: () => chiama<void>('chiudi_schermo'),
   cerca: (testo: string) => chiama<TrovatoApi[]>('cerca', { testo }),
   riepilogoMensile: (anno: number, mese: number) => chiama<RiepilogoMensileApi>('riepilogo_mensile', { anno, mese }),
   statistiche: (da: string, a: string, filtro?: { clienteId?: Id; dentistaId?: Id }) =>

@@ -22,6 +22,7 @@ pub mod privacy;
 pub mod registro;
 pub mod ricerca;
 pub mod riepiloghi;
+pub mod schermo;
 pub mod testo;
 
 use chrono::{SecondsFormat, Utc};

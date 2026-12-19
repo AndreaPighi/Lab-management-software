@@ -8,6 +8,7 @@ pub mod allegati;
 pub mod clienti;
 pub mod lavorazioni;
 pub mod riepiloghi;
+pub mod schermo;
 
 use chrono::{Local, Utc};
 use serde::{Deserialize, Serialize};
@@ -399,8 +400,9 @@ pub async fn importa_copia(stato: State<'_, Stato>, request: Request<'_>) -> Ris
 
 /// Sostituisce i dati con quelli della copia. Dopo, l'interfaccia si ricarica e chiede il PIN.
 #[tauri::command]
-pub async fn ripristina_copia(stato: State<'_, Stato>, nome_file: String) -> Risultato<()> {
+pub async fn ripristina_copia(app: AppHandle, stato: State<'_, Stato>, nome_file: String) -> Risultato<()> {
     puo_ripristinare(&stato)?;
+    schermo::chiudi(&app);
     stato.ripristina(&nome_file)
 }
 
@@ -408,12 +410,14 @@ pub async fn ripristina_copia(stato: State<'_, Stato>, nome_file: String) -> Ris
 
 /// Apre i dati inventati. Si può fare anche prima di entrare: non mostra e non tocca niente di vero.
 #[tauri::command]
-pub async fn entra_in_dimostrazione(stato: State<'_, Stato>) -> Risultato<()> {
+pub async fn entra_in_dimostrazione(app: AppHandle, stato: State<'_, Stato>) -> Risultato<()> {
+    schermo::chiudi(&app);
     stato.entra_in_dimostrazione()
 }
 
 #[tauri::command]
-pub async fn esci_da_dimostrazione(stato: State<'_, Stato>) -> Risultato<()> {
+pub async fn esci_da_dimostrazione(app: AppHandle, stato: State<'_, Stato>) -> Risultato<()> {
+    schermo::chiudi(&app);
     stato.esci_da_dimostrazione()
 }
 

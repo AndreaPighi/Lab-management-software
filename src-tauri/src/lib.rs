@@ -9,7 +9,7 @@ mod stato;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use tauri::Manager;
+use tauri::{Manager, WindowEvent};
 use tauri::utils::config::AppDirectoriesOverride;
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
 
@@ -18,6 +18,16 @@ use stato::Stato;
 /// Cartella dei dati in %LOCALAPPDATA%, separata dal programma (docs §6.3).
 /// Le prove di sviluppo usano una cartella a parte, così non toccano mai i dati veri.
 const CARTELLA_DATI: &str = if cfg!(debug_assertions) { "GestionaleLab-sviluppo" } else { "GestionaleLab" };
+
+/// Solo in sviluppo: GESTIONALE_CARTELLA_PROVA sceglie un'altra cartella per le prove automatiche.
+fn cartella_prova() -> Option<String> {
+    std::env::var("GESTIONALE_CARTELLA_PROVA").ok().filter(|c| cfg!(debug_assertions) && !c.is_empty())
+}
+
+/// Vero durante le prove automatiche, che girano con le finestre fuori dallo schermo.
+pub(crate) fn in_prova() -> bool {
+    cartella_prova().is_some()
+}
 
 /// Versione portatile (docs §11): il programma si chiama "… portatile.exe" e tiene tutto nella cartella
 /// "dati" che ha accanto.
@@ -53,11 +63,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .setup(|app| {
-            // Solo in sviluppo: GESTIONALE_CARTELLA_PROVA sceglie un'altra cartella per le prove automatiche.
-            let nome = match std::env::var("GESTIONALE_CARTELLA_PROVA") {
-                Ok(prova) if cfg!(debug_assertions) && !prova.is_empty() => prova,
-                _ => CARTELLA_DATI.to_string(),
-            };
+            let nome = cartella_prova().unwrap_or_else(|| CARTELLA_DATI.to_string());
             let portatile = cartella_portatile();
             let (cartella, dimostrativa) = match &portatile {
                 Some(accanto) => (accanto.clone(), accanto.join("dimostrazione")),
@@ -104,11 +110,21 @@ pub fn run() {
             });
             Ok(())
         })
+        // La schermata del laboratorio si chiude insieme al programma.
+        .on_window_event(|finestra, evento| {
+            if finestra.label() == "main" && matches!(evento, WindowEvent::Destroyed) {
+                commands::schermo::chiudi(finestra.app_handle());
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             commands::riepiloghi::oggi,
             commands::riepiloghi::riquadri_oggi,
             commands::riepiloghi::salva_riquadri_oggi,
             commands::riepiloghi::cerca,
+            commands::schermo::apri_schermo,
+            commands::schermo::schermo,
+            commands::schermo::schermo_intero,
+            commands::schermo::chiudi_schermo,
             commands::riepiloghi::riepilogo_mensile,
             commands::riepiloghi::statistiche,
             commands::riepiloghi::esporta_riepilogo,
