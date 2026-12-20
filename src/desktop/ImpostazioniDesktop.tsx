@@ -389,7 +389,7 @@ function DialogoProfilo({ profilo, sonoIo, onChiudi, onSalvato }: { profilo: Pro
             <span>
               <span className="block text-fg">Entra senza PIN</span>
               <span className="block text-[0.84rem] text-fg-3">
-                Se è l’unico profilo, il programma si apre direttamente. Proteggi Windows con una password: chi accende il PC vede tutto.
+                Se è l’unico profilo attivo, all’apertura basta premere «Entra». Proteggi Windows con una password: chi accende il PC vede tutto.
               </span>
             </span>
           </label>

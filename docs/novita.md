@@ -2,14 +2,11 @@ Versione di prova del gestionale del Laboratorio Odontotecnico Christian, prima 
 
 ## Novità
 
-- **Profilo di assistenza:** il titolare può creare, in Impostazioni → Profili, un profilo con ruolo «Assistenza» per chi si occupa della manutenzione del programma. Entra con una password di almeno 8 caratteri e con **Ctrl + Maiusc + A**, senza comparire nella scelta del profilo.
-  - Mentre è dentro, in alto compare la barra «Accesso assistenza», e ogni modifica resta nel registro con il suo nome.
-  - Nelle Impostazioni si legge sempre chi è l'assistenza tecnica.
-  - Da quel momento profili, stati, campi personalizzati, privacy, ripristino delle copie e aggiornamenti li gestisce l'assistenza; il titolare tiene tutto il lavoro di ogni giorno, compresi listino, elenchi, agenda e orari e copie di sicurezza.
-- **Entrare senza PIN:** un profilo può entrare senza PIN. Se è l'unico, il programma si apre direttamente e non si blocca. In questo caso è importante proteggere l'account di Windows con una password.
-- **Impostazioni più semplici:** chi non si occupa della manutenzione vede solo le pagine che gli servono.
+- **Si entra con un pulsante:** se il programma lo usa una persona sola e senza PIN, all'apertura c'è la schermata di benvenuto con il pulsante **Entra**. Non c'è più niente da scegliere.
+- **Pannello di controllo per l'assistenza:** in Impostazioni → Pannello di controllo chi fa la manutenzione vede se i dati sono integri, quando è stata fatta l'ultima copia di sicurezza, gli errori del programma e il registro delle operazioni. Si guarda soltanto, e i nomi dei pazienti non compaiono mai.
+- **Corretto:** Ctrl + Maiusc + A funziona subito dopo aver creato il profilo di assistenza, senza chiudere e riaprire il programma.
 
-Nella versione 0.3.0: listino prezzi con il prezzo che si compila da solo, avviso sulle giornate piene, andamento dello studio e schermo laboratorio.
+Nella versione 0.4.0: profilo di assistenza con password, ingresso senza PIN e Impostazioni più semplici.
 
 ## Come si aggiorna
 

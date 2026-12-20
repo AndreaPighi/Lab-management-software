@@ -728,7 +728,7 @@ Tutti i profili possono gestire lavorazioni, agenda, giro, attività e clienti.
 - nelle Impostazioni di Christian si legge sempre «Assistenza tecnica: nome»;
 - il permesso Sistema è controllato anche dal motore del programma, non solo nascosto nelle schermate.
 
-**Entrare senza PIN.** Con il permesso Sistema si può far entrare un profilo senza PIN (Impostazioni → Profili → modifica → «Entra senza PIN»). Se è l'unico profilo attivo, il programma si apre direttamente su di lui e non si blocca mai; il profilo di assistenza chiede sempre la password. In questo caso la protezione dei dati passa tutta all'account di Windows, che va protetto con una password.
+**Entrare senza PIN.** Con il permesso Sistema si può far entrare un profilo senza PIN (Impostazioni → Profili → modifica → «Entra senza PIN»). Se è l'unico profilo attivo, all'apertura compare una schermata di benvenuto con il solo pulsante «Entra», senza nomi da scegliere (decisione del 20 dicembre 2026), e il programma non si blocca mai; il profilo di assistenza chiede sempre la password. In questo caso la protezione dei dati passa tutta all'account di Windows, che va protetto con una password.
 
 L'aiuto a distanza (vedere lo schermo di Christian e intervenire) non è dentro il programma: si usa uno strumento a parte, come Assistenza rapida di Windows, che Christian avvia e accetta ogni volta.
 

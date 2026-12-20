@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router'
 import { AlertTriangle, RotateCw } from 'lucide-react'
-import { api, ErroreApi } from '../api/desktop'
+import { api, ErroreApi, messaggioErrore } from '../api/desktop'
 import { azioniDesktop, leggiDesktop, useDesktop } from '../api/sessione-desktop'
 import { FornitoreAvvisi, useAvviso } from '../components/avvisi'
 import { Logo } from '../components/marchio'
 import { Pulsante } from '../components/ui'
-import { SchermataAccesso } from '../features/accesso/Accesso'
+import { SchermataAccesso, SchermataBenvenuto } from '../features/accesso/Accesso'
 import { Impostazioni } from '../features/impostazioni/Impostazioni'
 import { Struttura } from '../features/layout/Struttura'
 import { Agenda } from './agenda/Agenda'
@@ -66,20 +66,6 @@ export function AppDesktop() {
     document.title = nomeLab ?? 'Gestionale del laboratorio'
   }, [nomeLab])
 
-  // Chi usa il programma da solo entra senza PIN: niente schermata di accesso.
-  const diretto =
-    !sessione && avvio?.stato === 'pronto' && avvio.profili.length === 1 && avvio.profili[0].senzaPin
-      ? avvio.profili[0].id
-      : null
-  const [direttoFallito, setDirettoFallito] = useState<string | null>(null)
-  useEffect(() => {
-    if (!diretto || direttoFallito === diretto) return
-    api.accedi(diretto, '').then(azioniDesktop.entra, (e) => {
-      console.warn('accesso diretto non riuscito', e)
-      setDirettoFallito(diretto)
-    })
-  }, [diretto, direttoFallito])
-
   if (erroreCaricamento) return <SchermataProblema messaggio={erroreCaricamento} />
   if (!avvio) return <Caricamento />
   if (avvio.stato === 'errore') {
@@ -98,7 +84,32 @@ export function AppDesktop() {
   }
 
   const nomeLaboratorio = avvio.laboratorio?.nome ?? 'Laboratorio odontotecnico'
-  if (diretto && direttoFallito !== diretto) return <Caricamento />
+  const dimostrazione = avvio.dimostrativo && (
+    <div className="mt-6 flex justify-center">
+      <PulsanteDimostrazione />
+    </div>
+  )
+  // Chi usa il programma da solo e senza PIN non ha niente da scegliere: basta «Entra».
+  const solo = avvio.profili.length === 1 && avvio.profili[0].senzaPin ? avvio.profili[0] : null
+  if (!sessione && solo) {
+    return (
+      <>
+        <AccessoAssistenza />
+        <SchermataBenvenuto
+          nomeLaboratorio={nomeLaboratorio}
+          altro={dimostrazione}
+          entra={async () => {
+            try {
+              azioniDesktop.entra(await api.accedi(solo.id, ''))
+              return null
+            } catch (e) {
+              return messaggioErrore(e)
+            }
+          }}
+        />
+      </>
+    )
+  }
   if (!sessione) {
     return (
       <>
@@ -109,13 +120,7 @@ export function AppDesktop() {
         propostoId={ultimo}
         nomeLaboratorio={nomeLaboratorio}
         avvisoProva={avvio.dimostrativo ? 'Modalità dimostrativa: il PIN è' : undefined}
-        altro={
-          avvio.dimostrativo && (
-            <div className="mt-6 flex justify-center">
-              <PulsanteDimostrazione />
-            </div>
-          )
-        }
+        altro={dimostrazione}
         verifica={async (p, pin) => {
           try {
             const s = await api.accedi(p.id, pin)

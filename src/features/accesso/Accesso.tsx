@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowLeft, ChevronRight, Delete, LockKeyhole, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronRight, Delete, Loader2, LockKeyhole, ShieldCheck } from 'lucide-react'
 import { azioni, useArchivio } from '../../api/mock/store'
 import { utenti } from '../../api/mock/dati-demo'
 import type { Id, Profilo } from '../../api/types'
@@ -79,6 +79,61 @@ export function SchermataAccesso({
   )
 }
 
+/** "Buongiorno" fino alle 13, "Buon pomeriggio" fino alle 18, poi "Buonasera". */
+function saluto(adesso = new Date()) {
+  const h = adesso.getHours()
+  return h >= 5 && h < 13 ? 'Buongiorno' : h >= 13 && h < 18 ? 'Buon pomeriggio' : 'Buonasera'
+}
+
+/**
+ * Schermata di apertura quando il programma lo usa una persona sola, senza PIN: un pulsante e si è dentro.
+ * Non dice chi: non c'è niente da scegliere. `entra` restituisce il motivo se non ci riesce.
+ */
+export function SchermataBenvenuto({
+  nomeLaboratorio,
+  entra,
+  altro,
+}: {
+  nomeLaboratorio: string
+  entra: () => Promise<string | null>
+  altro?: ReactNode
+}) {
+  const [inCorso, setInCorso] = useState(false)
+  const [errore, setErrore] = useState('')
+
+  const premi = async () => {
+    setInCorso(true)
+    setErrore('')
+    const motivo = await entra()
+    if (motivo === null) return
+    setErrore(motivo)
+    setInCorso(false)
+  }
+
+  return (
+    <CorniceAccesso nomeLaboratorio={nomeLaboratorio} nota={null}>
+      <div className="anim-comparsa">
+        <h1 className="text-[1.9rem] leading-tight font-bold tracking-[-0.02em] text-fg">{saluto()}</h1>
+        <p className="mt-1.5 text-fg-2">Il laboratorio è pronto: premi Entra per iniziare.</p>
+        <button
+          type="button"
+          autoFocus
+          onClick={premi}
+          disabled={inCorso}
+          className="group mt-7 flex h-14 w-full items-center justify-center gap-2.5 rounded-2xl bg-accent text-[1.1rem] font-semibold text-accent-fg shadow-card transition-all hover:-translate-y-px hover:bg-accent-hover hover:shadow-pop disabled:translate-y-0 disabled:opacity-70"
+        >
+          Entra
+          {inCorso ? <Loader2 className="size-5 animate-spin" /> : <ArrowRight className="size-5 transition-transform group-hover:translate-x-0.5" />}
+        </button>
+        <p className="mt-3 min-h-5 text-[0.88rem] font-medium text-danger" role="alert">
+          {errore}
+        </p>
+      </div>
+      {altro}
+    </CorniceAccesso>
+  )
+}
+
 /** Divide "Laboratorio Odontotecnico Christian" in una riga piccola e il nome in grande. */
 export function dividiNome(nome: string) {
   const m = nome.match(/^(laboratorio odontotecnico)\s+(.+)$/i)
@@ -86,10 +141,19 @@ export function dividiNome(nome: string) {
 }
 
 /** Impaginazione condivisa da accesso e primo avvio: marchio a sinistra, contenuto a destra. */
-export function CorniceAccesso({ nomeLaboratorio, children }: { nomeLaboratorio: string; children: ReactNode }) {
+export function CorniceAccesso({
+  nomeLaboratorio,
+  nota = 'Ogni profilo ha il suo accesso con PIN: il titolare decide chi vede prezzi, riepiloghi e impostazioni.',
+  children,
+}: {
+  nomeLaboratorio: string
+  /** In fondo al pannello del marchio; null per non scrivere niente. */
+  nota?: string | null
+  children: ReactNode
+}) {
   return (
     <div className="grid h-screen grid-cols-1 overflow-hidden bg-surface lg:grid-cols-[1.08fr_1fr]">
-      <PannelloMarchio nomeLaboratorio={nomeLaboratorio} />
+      <PannelloMarchio nomeLaboratorio={nomeLaboratorio} nota={nota} />
       <div className="relative flex min-h-0 flex-col overflow-y-auto">
         <Orologio />
         <div className="flex flex-1 items-center justify-center px-6 py-10">
@@ -108,7 +172,7 @@ export function CorniceAccesso({ nomeLaboratorio, children }: { nomeLaboratorio:
   )
 }
 
-function PannelloMarchio({ nomeLaboratorio }: { nomeLaboratorio: string }) {
+function PannelloMarchio({ nomeLaboratorio, nota }: { nomeLaboratorio: string; nota: string | null }) {
   const { sopra, nome } = dividiNome(nomeLaboratorio)
   return (
     <div className="marchio-sfondo relative hidden flex-col overflow-hidden px-12 py-10 text-white lg:flex">
@@ -132,9 +196,7 @@ function PannelloMarchio({ nomeLaboratorio }: { nomeLaboratorio: string }) {
         </div>
       </div>
 
-      <p className="relative z-10 max-w-md text-[0.88rem] leading-relaxed text-white/65">
-        Ogni profilo ha il suo accesso con PIN: il titolare decide chi vede prezzi, riepiloghi e impostazioni.
-      </p>
+      {nota && <p className="relative z-10 max-w-md text-[0.88rem] leading-relaxed text-white/65">{nota}</p>}
     </div>
   )
 }
